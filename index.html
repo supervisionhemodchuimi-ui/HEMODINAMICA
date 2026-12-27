@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hemodinámica · CHUIMI · v2.4</title>
+  <style>
+    :root {
+      --bg: #0b1522;
+      --panel: #122235;
+      --card: #172b42;
+      --text: #eef5fc;
+      --muted: #9bb3cb;
+      --accent: #0ea5e9;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #27415f;
+      --font-family: system-ui, -apple-system, sans-serif;
+      --font-size: 16px;
+      --font-weight: 400;
+      --font-style: normal;
+    }
+    * { box-sizing: border-box; font-family: var(--font-family); font-weight: var(--font-weight); font-style: var(--font-style); }
+    body { margin: 0; background: var(--bg); color: var(--text); font-size: var(--font-size); min-height: 100vh; }
+    strong, b, th { font-weight: 700; }
+    .hidden { display: none !important; }
+    .pin-wrap { max-width: 380px; margin: 6vh auto; padding: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; text-align: center; }
+    .dots { display: flex; justify-content: center; gap: 12px; margin: 18px 0; }
+    .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent); }
+    .dot.filled { background: var(--accent); }
+    .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    button { cursor: pointer; border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 10px; padding: 12px; font-size: 1em; }
+    button.primary { background: var(--accent); color: #04131f; font-weight: 700; border: none; }
+    button.danger { background: var(--danger); border: none; color: #fff; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    .container { max-width: 1120px; margin: 0 auto; padding: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .section-access-card { cursor: pointer; transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; }
+    .section-access-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.28); border-color: var(--accent); }
+    .section-detail { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+    .att-item { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); margin-bottom: 12px; }
+    .att-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .pdf-frame { width: 100%; height: 420px; border: 1px solid var(--border); border-radius: 8px; margin-top: 10px; background: #fff; }
+    .video-player { width: 100%; max-height: 440px; border: 1px solid var(--border); border-radius: 8px; margin-top: 10px; background: #000; }
+    .badge { display: inline-block; font-size: 0.78em; padding: 3px 9px; border-radius: 999px; background: #1e3a58; color: #bae6fd; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 10px; overflow: hidden; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; font-size: 0.92em; }
+    input, select, textarea { width: 100%; padding: 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); margin-bottom: 10px; font-size: 0.95em; }
+    .ai-fab { position: fixed; right: 18px; bottom: 18px; background: var(--accent); color: #04131f; font-weight: 700; border-radius: 999px; padding: 12px 18px; border: none; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+    .ai-panel { position: fixed; right: 18px; bottom: 74px; width: min(360px, calc(100vw - 36px)); background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; z-index: 30; }
+    .ai-log { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .msg { padding: 8px 10px; border-radius: 10px; font-size: 0.9em; background: var(--card); }
+    .msg.user { background: #0c4a6e; align-self: flex-end; }
+  </style>
+</head>
+<body>
+  <section id="loginView" class="pin-wrap">
+    <div id="loginLogoBox" style="display:flex;justify-content:center;align-items:center;min-height:60px;">
+      <svg id="loginLogoSvg" width="56" height="56" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="28" fill="none" stroke="#0ea5e9" stroke-width="3"/>
+        <path d="M10 34h12l4-11 7 20 5-13 5 4h9" fill="none" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <img id="loginLogoImg" alt="Logo CHUIMI" class="hidden" style="max-height:64px;max-width:180px;object-fit:contain;border-radius:10px;" />
+    </div>
+    <h2 style="margin:10px 0 4px;">Hemodinámica · CHUIMI</h2>
+    <div style="color:var(--muted);font-size:0.9em;">Acceso privado por PIN</div>
+    <div class="dots" id="pinDots"></div>
+    <div class="pad" id="pinPad"></div>
+    <div id="loginMsg" style="color:var(--danger);margin-top:12px;min-height:20px;font-size:0.9em;"></div>
+  </section>
+
+  <section id="appView" class="hidden">
+    <header>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <img id="headerLogoImg" alt="Logo" class="hidden" style="height:32px;max-width:90px;object-fit:contain;border-radius:6px;" />
+        <strong>Hemodinámica · CHUIMI</strong>
+        <span id="sessionBadge" class="badge" style="margin-left:8px;"></span>
+        <span id="syncStatus" style="margin-left:8px;font-size:0.82em;color:var(--muted);">Local</span>
+        <span id="pendingConsolidateBadge" class="badge hidden" style="margin-left:6px;background:#78350f;color:#fde68a;">
+          Pendiente de consolidar en Drive por Supervisor
+        </span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button onclick="syncFromDrive()">Leer Drive</button>
+        <button id="saveDriveBtn" onclick="syncToDrive()">Guardar Drive</button>
+        <button class="danger" onclick="logout()">Salir</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="tabs" id="navTabs"></div>
+      <div id="tabContent"></div>
+    </div>
+
+    <button id="aiFab" class="ai-fab" onclick="toggleAi()">IA Interna</button>
+    <div id="aiPanel" class="ai-panel hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong id="aiTitle">Asistente IA Interno</strong>
+        <button onclick="toggleAi()" style="padding:4px 8px;">✕</button>
+      </div>
+      <div class="ai-log" id="aiLog"></div>
+      <div style="display:flex;gap:6px;">
+        <input id="aiInput" placeholder="Pregunta sobre contenido interno..." style="margin:0;" onkeydown="if(event.key==='Enter')askLocalAi()" />
+        <button class="primary" onclick="askLocalAi()">Enviar</button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const ALLOWED_CECO = ['5402HMDN', '5402ARRI', '5402CARP'];
+    const REQUEST_STATES = ['solicitud reposición', 'pedido pendiente recibir', 'pedido entregado'];
+    const QUOTAS = { supervisor: 1, editor: 2, repo: 3 };
+    const ROLE_LABELS = {
+      supervisor: 'Supervisor',
+      editor: 'Enfermera/o Fijo Mañanas',
+      repo: 'Auxiliar de Exteriores',
+      nurse: 'Enfermeras/os',
+      aux: 'Auxiliares de Enfermería'
+    };
+    const FONT_FAMILIES = [
+      { id: 'system', label: 'Sistema (Sans)', css: 'system-ui, -apple-system, sans-serif' },
+      { id: 'segoe', label: 'Segoe UI / Clean', css: '"Segoe UI", Roboto, Helvetica, Arial, sans-serif' },
+      { id: 'georgia', label: 'Serif (Georgia)', css: 'Georgia, "Times New Roman", serif' },
+      { id: 'mono', label: 'Monospace', css: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' }
+    ];
+    const FONT_SIZES = ['14px', '15px', '16px', '17px', '18px'];
+    const FONT_WEIGHTS = [
+      { id: '400', label: 'Normal (400)' },
+      { id: '500', label: 'Media (500)' },
+      { id: '600', label: 'Seminegrita (600)' },
+      { id: '700', label: 'Negrita (700)' }
+    ];
+    const FONT_STYLES = [
+      { id: 'normal', label: 'Normal' },
+      { id: 'italic', label: 'Cursiva' }
+    ];
+    const ALLOWED_UPLOAD_ROLES = ['supervisor', 'editor'];
+    const VIDEO_SECTION_IDS = ['equipamiento', 'protocolos'];
+
+    const DEFAULT_STATE = {
+      driveUrl: 'https://script.google.com/macros/s/AKfycbzKasNkThcxLLDo_AaQkiX0Rex2ZbAnes09i_e0d8GCmuBq1x99cBVbD4CBemhhSRYERQ/exec',
+      branding: {
+        bgColor: '#0b1522',
+        logoDataUrl: '',
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontSize: '16px',
+        fontWeight: '400',
+        fontStyle: 'normal'
+      },
+      users: [
+        { name: 'Supervisor Principal', pin: '8745', role: 'supervisor' },
+        { name: 'Editor 1', pin: '2222', role: 'editor' },
+        { name: 'Reposición 1', pin: '4441', role: 'repo' },
+        { name: 'Enfermería Consulta', pin: '3333', role: 'nurse' },
+        { name: 'Auxiliar Consulta', pin: '3334', role: 'aux' }
+      ],
+      sections: [
+        { id: 'turnos', title: 'Distribución Semanal', color: '#0284c7', icon: '📅', content: '', updatedBy: '', updatedAt: '', attachments: [] },
+        { id: 'protocolos', title: 'Protocolos', color: '#0d9488', icon: '📋', content: '', updatedBy: '', updatedAt: '', attachments: [] },
+        { id: 'equipamiento', title: 'Equipamiento', color: '#4f46e5', icon: '🩺', content: '', updatedBy: '', updatedAt: '', attachments: [] },
+        { id: 'farmacos', title: 'Guías Farmacológicas', color: '#d97706', icon: '💊', content: '', updatedBy: '', updatedAt: '', attachments: [] }
+      ],
+      materials: [
+        { code: 'Z-101', name: 'Introductor radial 6F', location: 'Almacén A', stock: 18, min: 10, ceco: 'SIN_CECO' },
+        { code: 'Z-204', name: 'Catéter diagnóstico JL4', location: 'Almacén B', stock: 6, min: 8, ceco: 'SIN_CECO' }
+      ],
+      requests: [],
+      orderHistory: [],
+      ai: {
+        enabled: true,
+        name: 'Asistente IA Interno',
+        welcome: 'Consulta únicamente información interna cargada en la aplicación.',
+        reject: 'Solo puedo responder sobre contenidos internos autorizados de este servicio.',
+        allowedSections: ['turnos', 'protocolos', 'equipamiento', 'farmacos', 'materials'],
+        rules: [{ keywords: 'pin,acceso', answer: 'Los PIN son personales y no se muestran en pantalla.' }]
+      }
+    };
+
+    let cecoFilter = 'TODOS';
+    let state = loadLocalState();
+    let currentUser = null;
+    let activeTab = 'sections';
+    let openSectionId = null;
+    let expandedMediaKey = null;
+    let pinBuffer = '';
+    let isSyncingFromDrive = false;
+    let autoSyncTimer = null;
+    let lastDriveUpdatedAt = '';
+    let pendingLocalConsolidation = false;
+
+    function cloneData(obj) {
+      if (typeof structuredClone === 'function') {
+        try { return structuredClone(obj); } catch {}
+      }
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function normCeco(val) {
+      const clean = String(val || '').toUpperCase().replace(/\s+/g, '').trim();
+      if (!clean || clean === 'SIN_CECO' || clean === 'TODOS') return 'SIN_CECO';
+      return ALLOWED_CECO.includes(clean) ? clean : 'SIN_CECO';
+    }
+
+    function normalizeMaterials(list) {
+      if (!Array.isArray(list)) return [];
+      return list.map(m => ({
+        code: String(m.code || ''),
+        name: String(m.name || ''),
+        location: String(m.location || 'Sin ubicar'),
+        stock: Number(m.stock ?? 0) || 0,
+        min: Number(m.min ?? 0) || 0,
+        ceco: normCeco(m.ceco)
+      }));
+    }
+
+    function supportsVideoSection(sectionId) {
+      return VIDEO_SECTION_IDS.includes(sectionId);
+    }
+
+    function getAttachmentKind(a) {
+      const name = String((a && a.name) || '').toLowerCase();
+      const type = String((a && a.type) || '').toLowerCase();
+      const dataUrl = String((a && a.dataUrl) || '').toLowerCase();
+      const explicitKind = String((a && a.kind) || '').toLowerCase();
+      if (explicitKind === 'video' || type.startsWith('video/') || /\.(mp4|webm|ogg|mov|m4v)$/i.test(name) || dataUrl.startsWith('data:video/')) {
+        return 'video';
+      }
+      if (explicitKind === 'pdf' || type.includes('pdf') || name.endsWith('.pdf') || dataUrl.startsWith('data:application/pdf')) {
+        return 'pdf';
+      }
+      return '';
+    }
+
+    function normalizeAttachments(list, sectionId = '') {
+      if (!Array.isArray(list)) return [];
+      return list
+        .filter(a => a && a.name && (!a.addedByRole || ALLOWED_UPLOAD_ROLES.includes(a.addedByRole)))
+        .map(a => {
+          const kind = getAttachmentKind(a);
+          if (!kind) return null;
+          if (kind === 'video' && sectionId && !supportsVideoSection(sectionId)) return null;
+          const fallbackTitle = String(a.name).replace(/\.(pdf|mp4|webm|ogg|mov|m4v)$/i, '').trim() || (kind === 'video' ? 'Video' : 'Documento PDF');
+          return {
+            kind,
+            subject: String(a.subject || '').trim(),
+            title: String(a.title || fallbackTitle).trim() || fallbackTitle,
+            name: String(a.name),
+            type: String(a.type || (kind === 'video' ? 'video/mp4' : 'application/pdf')),
+            size: Number(a.size || 0) || 0,
+            addedBy: String(a.addedBy || 'Supervisor/Editor'),
+            addedByRole: ALLOWED_UPLOAD_ROLES.includes(a.addedByRole) ? a.addedByRole : 'supervisor',
+            date: String(a.date || ''),
+            dataUrl: typeof a.dataUrl === 'string' ? a.dataUrl : ''
+          };
+        })
+        .filter(Boolean);
+    }
+
+    function normalizeSections(list) {
+      const defaults = cloneData(DEFAULT_STATE.sections);
+      if (!Array.isArray(list) || !list.length) return defaults;
+      return defaults.map(def => {
+        const match = list.find(s => s && s.id === def.id) || {};
+        const hasStaffContent = Boolean(String(match.content || '').trim());
+        const attachments = normalizeAttachments(match.attachments, def.id);
+        return {
+          ...def,
+          color: match.color || def.color,
+          icon: match.icon || def.icon,
+          content: hasStaffContent ? String(match.content) : '',
+          updatedBy: hasStaffContent ? String(match.updatedBy || 'Supervisor/Editor') : '',
+          updatedAt: hasStaffContent ? String(match.updatedAt || '') : '',
+          attachments
+        };
+      });
+    }
+
+    function normalizeBranding(branding) {
+      const b = (branding && typeof branding === 'object') ? branding : {};
+      const bg = /^#[0-9a-fA-F]{6}$/.test(String(b.bgColor || '').trim())
+        ? String(b.bgColor).trim()
+        : DEFAULT_STATE.branding.bgColor;
+      const logo = typeof b.logoDataUrl === 'string' && b.logoDataUrl.startsWith('data:image/')
+        ? b.logoDataUrl
+        : '';
+      const allowedFonts = FONT_FAMILIES.map(f => f.css);
+      const fontFamily = allowedFonts.includes(b.fontFamily) ? b.fontFamily : DEFAULT_STATE.branding.fontFamily;
+      const fontSize = FONT_SIZES.includes(b.fontSize) ? b.fontSize : DEFAULT_STATE.branding.fontSize;
+      const fontWeight = FONT_WEIGHTS.map(w => w.id).includes(String(b.fontWeight)) ? String(b.fontWeight) : DEFAULT_STATE.branding.fontWeight;
+      const fontStyle = FONT_STYLES.map(s => s.id).includes(b.fontStyle) ? b.fontStyle : DEFAULT_STATE.branding.fontStyle;
+      return { bgColor: bg, logoDataUrl: logo, fontFamily, fontSize, fontWeight, fontStyle };
+    }
+
+    function applyBranding() {
+      const b = normalizeBranding(state.branding);
+      state.branding = b;
+      const root = document.documentElement.style;
+      root.setProperty('--bg', b.bgColor);
+      root.setProperty('--font-family', b.fontFamily);
+      root.setProperty('--font-size', b.fontSize);
+      root.setProperty('--font-weight', b.fontWeight);
+      root.setProperty('--font-style', b.fontStyle);
+
+      const loginImg = document.getElementById('loginLogoImg');
+      const loginSvg = document.getElementById('loginLogoSvg');
+      const headerImg = document.getElementById('headerLogoImg');
+
+      if (b.logoDataUrl) {
+        if (loginImg) { loginImg.src = b.logoDataUrl; loginImg.classList.remove('hidden'); }
+        if (loginSvg) loginSvg.classList.add('hidden');
+        if (headerImg) { headerImg.src = b.logoDataUrl; headerImg.classList.remove('hidden'); }
+      } else {
+        if (loginImg) { loginImg.removeAttribute('src'); loginImg.classList.add('hidden'); }
+        if (loginSvg) loginSvg.classList.remove('hidden');
+        if (headerImg) { headerImg.removeAttribute('src'); headerImg.classList.add('hidden'); }
+      }
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem('chuimi_hemo_state_v1');
+        if (!raw) return cloneData(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        const merged = {
+          ...DEFAULT_STATE,
+          ...parsed,
+          branding: normalizeBranding(parsed.branding),
+          ai: { ...DEFAULT_STATE.ai, ...(parsed.ai || {}) }
+        };
+        merged.materials = normalizeMaterials(merged.materials);
+        merged.sections = normalizeSections(merged.sections);
+        merged.orderHistory = normalizeOrderHistory(merged.orderHistory);
+        return merged;
+      } catch {
+        return cloneData(DEFAULT_STATE);
+      }
+    }
+
+    function saveLocalState() {
+      localStorage.setItem('chuimi_hemo_state_v1', JSON.stringify(state));
+    }
+
+    function mergeUsersFromDrive(remoteUsers, localUsers) {
+      if (!Array.isArray(remoteUsers) || !remoteUsers.length) return localUsers;
+      const remoteNonSup = remoteUsers.filter(u => u && u.role !== 'supervisor');
+      const localSup = (localUsers || []).filter(u => u && u.role === 'supervisor');
+      const remoteSup = remoteUsers.filter(u => u && u.role === 'supervisor');
+      const supervisors = localSup.length ? localSup : remoteSup;
+      return [...supervisors, ...remoteNonSup];
+    }
+
+    function updatePendingConsolidationBadge() {
+      const el = document.getElementById('pendingConsolidateBadge');
+      if (!el) return;
+      const show = Boolean(currentUser && currentUser.role !== 'supervisor' && pendingLocalConsolidation);
+      el.classList.toggle('hidden', !show);
+    }
+
+    function markPendingConsolidation() {
+      if (currentUser && currentUser.role !== 'supervisor') {
+        pendingLocalConsolidation = true;
+      }
+      updatePendingConsolidationBadge();
+    }
+
+    function canWriteDrive() {
+      return Boolean(currentUser && currentUser.role === 'supervisor');
+    }
+
+    function updateHeaderPermissions() {
+      const saveBtn = document.getElementById('saveDriveBtn');
+      if (saveBtn) saveBtn.classList.toggle('hidden', !canWriteDrive());
+      updatePendingConsolidationBadge();
+    }
+
+    function canEditSectionContent() {
+      return Boolean(currentUser && ALLOWED_UPLOAD_ROLES.includes(currentUser.role));
+    }
+
+    function normalizeRequestStatus(st) {
+      const s = String(st || '').trim().toLowerCase();
+      if (s === 'pedido pendiente recibir' || s === 'validada' || s === 'tramitado') return 'pedido pendiente recibir';
+      if (s === 'pedido entregado' || s === 'entregado') return 'pedido entregado';
+      return 'solicitud reposición';
+    }
+
+    function canValidateRequests() {
+      return Boolean(currentUser && ['supervisor', 'editor'].includes(currentUser.role));
+    }
+
+    function normalizeOrderHistory(list) {
+      if (!Array.isArray(list)) return [];
+      return list.map(h => {
+        const st = normalizeRequestStatus(h && h.status);
+        const dates = (h && h.statusDates && typeof h.statusDates === 'object') ? { ...h.statusDates } : {};
+        return {
+          code: String((h && h.code) || ''),
+          qty: Number((h && h.qty) ?? 0) || 0,
+          by: String((h && h.by) || ''),
+          status: st,
+          date: String((h && h.date) || ''),
+          statusDates: dates,
+          validatedBy: h && h.validatedBy ? String(h.validatedBy) : '',
+          validatedAt: h && h.validatedAt ? String(h.validatedAt) : '',
+          archivedBy: h && h.archivedBy ? String(h.archivedBy) : '',
+          archivedAt: h && h.archivedAt ? String(h.archivedAt) : '',
+          hiddenForStaff: Boolean(h && (h.hiddenForStaff || h.archivedAt)),
+          deletedByRole: h && h.deletedByRole ? String(h.deletedByRole) : ''
+        };
+      });
+    }
+
+    function canViewDeletedHistory() {
+      return Boolean(currentUser && ['supervisor', 'editor'].includes(currentUser.role));
+    }
+
+    function canDeleteDeliveredRequest() {
+      return Boolean(currentUser && ['supervisor', 'editor'].includes(currentUser.role));
+    }
+
+    function canRequestRepo() {
+      return Boolean(currentUser && ['supervisor', 'editor', 'repo'].includes(currentUser.role));
+    }
+
+    function isSupervisor() {
+      return Boolean(currentUser && currentUser.role === 'supervisor');
+    }
+
+    function renderPinPad() {
+      const dots = document.getElementById('pinDots');
+      dots.innerHTML = [0,1,2,3].map(i => `<div class="dot ${i < pinBuffer.length ? 'filled' : ''}"></div>`).join('');
+      const pad = document.getElementById('pinPad');
+      const keys = ['1','2','3','4','5','6','7','8','9','C','0','OK'];
+      pad.innerHTML = keys.map(k => `<button onclick="pressKey('${k}')">${k}</button>`).join('');
+    }
+
+    function pressKey(k) {
+      document.getElementById('loginMsg').textContent = '';
+      if (k === 'C') pinBuffer = '';
+      else if (k === 'OK') return submitPin();
+      else if (pinBuffer.length < 4) pinBuffer += k;
+      renderPinPad();
+      if (pinBuffer.length === 4) submitPin();
+    }
+
+    async function fetchDrivePayloadQuietly() {
+      const url = state.driveUrl || DEFAULT_STATE.driveUrl;
+      if (!url) return null;
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        const json = await res.json();
+        if (!json || json.ok === false) return null;
+        return {
+          updatedAt: json.updatedAt || '',
+          data: json.data && typeof json.data === 'object' ? json.data : json
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    async function submitPin() {
+      const enteredPin = pinBuffer;
+      let user = state.users.find(u => u.pin === enteredPin);
+
+      let remotePayload = null;
+      try {
+        remotePayload = await Promise.race([
+          fetchDrivePayloadQuietly(),
+          new Promise(resolve => setTimeout(() => resolve(null), 2500))
+        ]);
+      } catch {
+        remotePayload = null;
+      }
+      if (remotePayload && remotePayload.data && Array.isArray(remotePayload.data.users)) {
+        const mergedUsers = mergeUsersFromDrive(remotePayload.data.users, state.users);
+        const candidate = mergedUsers.find(u => u.pin === enteredPin);
+
+        if (candidate && candidate.role !== 'supervisor') {
+          state.users = mergedUsers;
+          saveLocalState();
+          user = candidate;
+        } else if (!user && candidate) {
+          state.users = mergedUsers;
+          saveLocalState();
+          user = candidate;
+        }
+      }
+
+      pinBuffer = '';
+      renderPinPad();
+      if (!user) {
+        document.getElementById('loginMsg').textContent = 'PIN no válido.';
+        return;
+      }
+
+      currentUser = user;
+      activeTab = 'sections';
+      openSectionId = null;
+      expandedMediaKey = null;
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+      document.getElementById('sessionBadge').textContent = `${user.name} · ${ROLE_LABELS[user.role]}`;
+      updateHeaderPermissions();
+      updateAiVisibility();
+      renderApp();
+
+      if (remotePayload && remotePayload.data && currentUser.role !== 'supervisor') {
+        applyRemoteStateSafely(remotePayload.data, remotePayload.updatedAt || '');
+      }
+      startAutoSyncForProfile();
+    }
+
+    function logout() {
+      stopAutoSyncForProfile();
+      currentUser = null;
+      openSectionId = null;
+      expandedMediaKey = null;
+      pinBuffer = '';
+      pendingLocalConsolidation = false;
+      updatePendingConsolidationBadge();
+      document.getElementById('aiPanel').classList.add('hidden');
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+      renderPinPad();
+    }
+
+    function renderApp() {
+      updateHeaderPermissions();
+      const tabs = [
+        { id: 'sections', label: 'Secciones' },
+        { id: 'materials', label: 'Materiales y Reposiciones' }
+      ];
+      if (isSupervisor()) {
+        tabs.push({ id: 'users', label: 'Personal y Cupos' });
+        tabs.push({ id: 'ai', label: 'Configurar IA' });
+        tabs.push({ id: 'config', label: 'Configuración App' });
+        tabs.push({ id: 'drive', label: 'BD Drive' });
+      }
+      const navEl = document.getElementById('navTabs');
+      navEl.innerHTML = tabs.map(t =>
+        `<button type="button" class="${t.id === activeTab ? 'primary' : ''}" data-tab="${t.id}">${t.label}</button>`
+      ).join('');
+      navEl.onclick = (ev) => {
+        const btn = ev.target.closest('button[data-tab]');
+        if (!btn) return;
+        const tabId = btn.getAttribute('data-tab');
+        activeTab = tabId;
+        if (tabId !== 'sections') {
+          openSectionId = null;
+          expandedMediaKey = null;
+        }
+        renderApp();
+      };
+
+      const box = document.getElementById('tabContent');
+      if (activeTab === 'sections') renderSections(box);
+      if (activeTab === 'materials') renderMaterials(box);
+      if (activeTab === 'users' && isSupervisor()) renderUsers(box);
+      if (activeTab === 'ai' && isSupervisor()) renderAiConfig(box);
+      if (activeTab === 'config' && isSupervisor()) renderAppConfig(box);
+      if (activeTab === 'drive' && isSupervisor()) renderDriveConfig(box);
+    }
+
+    function openSection(id) {
+      if (!Array.isArray(state.sections) || !state.sections.length) {
+        state.sections = cloneData(DEFAULT_STATE.sections);
+      }
+      activeTab = 'sections';
+      openSectionId = id;
+      expandedMediaKey = null;
+      renderApp();
+    }
+
+    function toggleMediaViewer(sectionId, index) {
+      const key = `${sectionId}_${index}`;
+      expandedMediaKey = expandedMediaKey === key ? null : key;
+      renderApp();
+    }
+
+    function renderSections(box) {
+      if (openSectionId) {
+        const s = state.sections.find(x => x.id === openSectionId);
+        if (!s) {
+          openSectionId = null;
+        } else {
+          const attachments = normalizeAttachments(s.attachments, s.id);
+          const pdfs = attachments.filter(a => a.kind === 'pdf');
+          const videos = supportsVideoSection(s.id) ? attachments.filter(a => a.kind === 'video') : [];
+          const hasText = Boolean(String(s.content || '').trim());
+          const canEdit = canEditSectionContent();
+          const subjectLabel = s.id === 'equipamiento' ? 'Equipo' : 'Procedimiento';
+
+          const renderMediaCard = (a, globalIdx) => {
+            const roleLabel = a.addedByRole === 'supervisor' ? 'Supervisor' : 'Enfermera/o Fijo Mañanas';
+            const viewerKey = `${s.id}_${globalIdx}`;
+            const isOpen = expandedMediaKey === viewerKey;
+            const isVideo = a.kind === 'video';
+            const icon = isVideo ? '🎬' : '📄';
+            const actionLabel = isVideo
+              ? (isOpen ? 'Ocultar video' : 'Reproducir video')
+              : (isOpen ? 'Ocultar PDF' : 'Consultar PDF');
+            const openBtn = a.dataUrl
+              ? `<button onclick="toggleMediaViewer('${s.id}', ${globalIdx})" style="padding:6px 12px;font-size:0.86em;">${actionLabel}</button>`
+              : '';
+            const dl = a.dataUrl
+              ? `<a href="${a.dataUrl}" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
+              : '<span style="color:var(--muted);font-size:0.85em;">Sin archivo</span>';
+            const editBtn = canEdit
+              ? `<button onclick="renameSectionMedia('${s.id}', ${globalIdx})" style="padding:6px 10px;font-size:0.84em;">Editar título/${subjectLabel.toLowerCase()}</button>`
+              : '';
+            const delBtn = canEdit
+              ? `<button class="danger" onclick="deleteSectionFile('${s.id}', ${globalIdx})" style="padding:6px 10px;font-size:0.84em;">Eliminar</button>`
+              : '';
+            let preview = '';
+            if (isOpen && a.dataUrl) {
+              preview = isVideo
+                ? `<video src="${a.dataUrl}" controls preload="metadata" class="video-player"></video>`
+                : `<iframe src="${a.dataUrl}" title="${esc(a.title)}" class="pdf-frame"></iframe>`;
+            }
+            const subjectBadge = a.subject
+              ? `<span class="badge" style="margin-left:6px;background:#134e4a;color:#99f6e4;">${esc(subjectLabel)}: ${esc(a.subject)}</span>`
+              : '';
+            return `<div class="att-item">
+              <div class="att-header">
+                <div>
+                  <strong style="font-size:1.05em;">${icon} ${esc(a.title)}</strong>${subjectBadge}
+                  <div style="color:var(--muted);font-size:0.84em;">Archivo: ${esc(a.name)} · ${roleLabel}: ${esc(a.addedBy)}${a.date ? ` · ${esc(new Date(a.date).toLocaleDateString('es-ES'))}` : ''}</div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  ${openBtn}${dl}${editBtn}${delBtn}
+                </div>
+              </div>
+              ${preview}
+            </div>`;
+          };
+
+          let html = `<div style="margin-bottom:14px;">
+            <button onclick="openSectionId=null;expandedMediaKey=null;renderApp();">← Volver a accesos</button>
+          </div>
+          <div class="section-detail" style="border-top:5px solid ${s.color};">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <h2 style="margin:0;">${s.icon} ${esc(s.title)}</h2>
+              <span class="badge">${canEdit ? 'Edición Supervisor / Editores' : 'Consulta (solo lectura)'}</span>
+            </div>`;
+
+          if (hasText) {
+            html += `<div style="margin-top:14px;padding:14px;border-radius:10px;background:var(--panel);border:1px solid var(--border);white-space:pre-wrap;line-height:1.55;">${esc(s.content)}</div>
+            <div style="color:var(--muted);font-size:0.84em;margin-top:6px;">Subido por: ${esc(s.updatedBy || 'Supervisor/Editor')}${s.updatedAt ? ` · ${esc(new Date(s.updatedAt).toLocaleString('es-ES'))}` : ''}</div>`;
+          }
+
+          if (supportsVideoSection(s.id)) {
+            html += `<h3 style="margin-top:20px;margin-bottom:10px;">Videos de consulta (${videos.length})</h3>`;
+            if (videos.length) {
+              html += videos.map(v => renderMediaCard(v, attachments.indexOf(v))).join('');
+            } else {
+              html += `<p style="color:var(--muted);">No hay videos subidos en esta sección.</p>`;
+            }
+          }
+
+          html += `<h3 style="margin-top:20px;margin-bottom:10px;">Documentos PDF (${pdfs.length})</h3>`;
+          if (pdfs.length) {
+            html += pdfs.map(p => renderMediaCard(p, attachments.indexOf(p))).join('');
+          } else {
+            html += `<p style="color:var(--muted);">No hay archivos PDF subidos en esta sección.</p>`;
+          }
+
+          if (canEdit) {
+            const acceptTypes = supportsVideoSection(s.id)
+              ? 'application/pdf,.pdf,video/mp4,video/webm,video/ogg,video/quicktime,.mp4,.webm,.ogg,.mov'
+              : 'application/pdf,.pdf';
+            const maxMbLabel = supportsVideoSection(s.id)
+              ? 'PDF hasta 2,5 MB · Video hasta 12 MB'
+              : 'PDF hasta 2,5 MB';
+            html += `<div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--border);">
+              <h3>Subir ${supportsVideoSection(s.id) ? 'PDF o video' : 'archivo PDF'} (Supervisor y Editores)</h3>
+              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Título del archivo</label>
+              <input id="mediaTitle_${s.id}" placeholder="Ej. Calibración polígrafo, Acceso radial..." />
+              ${supportsVideoSection(s.id) ? `
+                <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">${subjectLabel} asociado (opcional)</label>
+                <input id="mediaSubject_${s.id}" placeholder="Ej. Angiógrafo Philips, Coronariografía..." />
+              ` : ''}
+              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Seleccionar archivo (${maxMbLabel})</label>
+              <input id="mediaFile_${s.id}" type="file" accept="${acceptTypes}" style="padding:5px;" />
+              <button class="primary" onclick="uploadSectionMedia('${s.id}')">Subir a la sección</button>
+
+              <div style="margin-top:18px;padding-top:14px;border-top:1px dashed var(--border);">
+                <h4>Nota / texto de apoyo (opcional)</h4>
+                <textarea id="sec_${s.id}" rows="3" placeholder="Texto de apoyo opcional...">${esc(s.content)}</textarea>
+                <button onclick="saveSection('${s.id}')">Guardar nota</button>
+              </div>
+              ${isSupervisor() ? `
+                <div style="display:flex;gap:6px;margin-top:12px;align-items:center;">
+                  <input id="ico_${s.id}" value="${esc(s.icon)}" style="width:70px;margin:0;" />
+                  <input id="col_${s.id}" type="color" value="${s.color}" style="width:60px;height:38px;margin:0;" />
+                  <button onclick="saveSectionStyle('${s.id}')">Icono/Color</button>
+                </div>
+              ` : ''}
+            </div>`;
+          }
+
+          html += `</div>`;
+          box.innerHTML = html;
+          return;
+        }
+      }
+
+      let html = '<div class="grid">';
+      for (const s of state.sections) {
+        const attachments = normalizeAttachments(s.attachments, s.id);
+        const pdfs = attachments.filter(a => a.kind === 'pdf');
+        const videos = supportsVideoSection(s.id) ? attachments.filter(a => a.kind === 'video') : [];
+        const summary = supportsVideoSection(s.id)
+          ? `${pdfs.length} PDF · ${videos.length} video(s)`
+          : `${pdfs.length} PDF disponible(s) para consulta`;
+        html += `<div class="card section-access-card" style="border-top:4px solid ${s.color};" data-section-id="${s.id}" role="button" tabindex="0">
+          <div style="font-size:1.35em;">${s.icon} <strong>${esc(s.title)}</strong></div>
+          <p style="color:var(--muted);margin:10px 0 12px;font-size:0.92em;">${esc(summary)}</p>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82em;color:var(--accent);">
+            <span>Consultar sección →</span>
+            <span class="badge">${pdfs.length + videos.length} archivo(s)</span>
+          </div>
+        </div>`;
+      }
+      html += '</div>';
+      box.innerHTML = html;
+      const gridEl = box.querySelector('.grid');
+      if (gridEl) {
+        const handleOpen = (ev) => {
+          const card = ev.target.closest('.section-access-card[data-section-id]');
+          if (!card) return;
+          openSection(card.getAttribute('data-section-id'));
+        };
+        gridEl.onclick = handleOpen;
+        gridEl.onkeydown = (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            const card = ev.target.closest('.section-access-card[data-section-id]');
+            if (!card) return;
+            ev.preventDefault();
+            openSection(card.getAttribute('data-section-id'));
+          }
+        };
+      }
+    }
+
+    function uploadSectionMedia(sectionId) {
+      if (!canEditSectionContent()) {
+        return alert('Solo el supervisor o los editores pueden subir archivos.');
+      }
+      const input = document.getElementById('mediaFile_' + sectionId);
+      const titleInput = document.getElementById('mediaTitle_' + sectionId);
+      const subjectInput = document.getElementById('mediaSubject_' + sectionId);
+      const file = input && input.files && input.files[0];
+      if (!file) return alert('Selecciona un archivo PDF o video.');
+
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      const isVideo = /^video\//i.test(file.type) || /\.(mp4|webm|ogg|mov|m4v)$/i.test(file.name);
+
+      if (!isPdf && !(isVideo && supportsVideoSection(sectionId))) {
+        input.value = '';
+        return alert(supportsVideoSection(sectionId)
+          ? 'Solo se admiten archivos PDF o video (MP4, WEBM, OGG, MOV).'
+          : 'En esta sección solo se admiten archivos PDF.');
+      }
+
+      const kind = isVideo ? 'video' : 'pdf';
+      const maxBytes = kind === 'video' ? 12 * 1024 * 1024 : 2.5 * 1024 * 1024;
+      if (file.size > maxBytes) {
+        input.value = '';
+        return alert(kind === 'video'
+          ? 'El video supera 12 MB. Reduce su duración/resolución o enlázalo desde Drive.'
+          : 'El PDF supera 2,5 MB. Reduce su tamaño o súbelo a Drive.');
+      }
+
+      const rawTitle = (titleInput && titleInput.value.trim()) || file.name.replace(/\.(pdf|mp4|webm|ogg|mov|m4v)$/i, '').trim() || (kind === 'video' ? 'Video' : 'Documento PDF');
+      const subject = (subjectInput && subjectInput.value.trim()) || '';
+      const reader = new FileReader();
+      reader.onload = () => {
+        const s = state.sections.find(x => x.id === sectionId);
+        if (!s) return;
+        s.attachments = normalizeAttachments(s.attachments, sectionId);
+        s.attachments.push({
+          kind,
+          subject,
+          title: rawTitle,
+          name: file.name,
+          type: file.type || (kind === 'video' ? 'video/mp4' : 'application/pdf'),
+          size: file.size,
+          addedBy: currentUser.name,
+          addedByRole: currentUser.role,
+          date: new Date().toISOString(),
+          dataUrl: String(reader.result || '')
+        });
+        saveLocalState();
+        if (!isSupervisor()) markPendingConsolidation();
+        renderApp();
+        alert(isSupervisor()
+          ? 'Archivo subido en local. Recuerda pulsar Guardar Drive.'
+          : 'Archivo subido en local. El supervisor deberá consolidarlo en Drive para publicar.');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renameSectionMedia(sectionId, index) {
+      if (!canEditSectionContent()) return;
+      const s = state.sections.find(x => x.id === sectionId);
+      if (!s) return;
+      s.attachments = normalizeAttachments(s.attachments, sectionId);
+      const item = s.attachments[index];
+      if (!item) return;
+      const nextTitle = prompt('Nuevo título para el archivo:', item.title || item.name);
+      if (nextTitle === null) return;
+      const cleanTitle = nextTitle.trim();
+      if (!cleanTitle) return alert('El título no puede estar vacío.');
+      item.title = cleanTitle;
+
+      if (supportsVideoSection(sectionId)) {
+        const subjectLabel = sectionId === 'equipamiento' ? 'equipo' : 'procedimiento';
+        const nextSubject = prompt(`Nombre del ${subjectLabel} asociado (opcional):`, item.subject || '');
+        if (nextSubject !== null) item.subject = nextSubject.trim();
+      }
+
+      saveLocalState();
+      if (!isSupervisor()) markPendingConsolidation();
+      renderApp();
+    }
+
+    function saveSection(id) {
+      if (!canEditSectionContent()) {
+        return alert('Solo el supervisor o los editores pueden modificar la información de la sección.');
+      }
+      const s = state.sections.find(x => x.id === id);
+      if (!s) return;
+      s.content = document.getElementById('sec_' + id).value;
+      s.updatedBy = currentUser.name;
+      s.updatedAt = new Date().toISOString();
+      saveLocalState();
+      if (!isSupervisor()) markPendingConsolidation();
+      renderApp();
+      alert(isSupervisor()
+        ? 'Nota guardada en local. Recuerda pulsar Guardar Drive.'
+        : 'Nota guardada en local. Pendiente de consolidar en Drive por el supervisor.');
+    }
+
+    function saveSectionStyle(id) {
+      if (!isSupervisor()) {
+        return alert('Solo el supervisor puede modificar iconos y colores.');
+      }
+      const s = state.sections.find(x => x.id === id);
+      if (!s) return;
+      s.icon = document.getElementById('ico_' + id).value || '📌';
+      s.color = document.getElementById('col_' + id).value || '#0ea5e9';
+      saveLocalState();
+      renderApp();
+    }
+
+    function deleteSectionFile(sectionId, index) {
+      if (!canEditSectionContent()) return;
+      const s = state.sections.find(x => x.id === sectionId);
+      if (!s) return;
+      s.attachments = normalizeAttachments(s.attachments, sectionId);
+      s.attachments.splice(index, 1);
+      if (expandedMediaKey && expandedMediaKey.startsWith(sectionId + '_')) expandedMediaKey = null;
+      saveLocalState();
+      if (!isSupervisor()) markPendingConsolidation();
+      renderApp();
+    }
+
+    function renderMaterials(box) {
+      let html = '';
+      if (isSupervisor()) {
+        html += `<div class="card" style="margin-bottom:16px;">
+          <h3>Importar catálogo CSV (Supervisor)</h3>
+          <p style="color:var(--muted);font-size:0.88em;">Columnas: code,name,location,stock,min,ceco (5402HMDN, 5402ARRI, 5402CARP)</p>
+          <input type="file" id="csvMaterialsInput" accept=".csv,text/csv" onchange="importMaterialsCsv(event)" />
+        </div>`;
+      }
+      if (canRequestRepo()) {
+        html += `<div class="card" style="margin-bottom:16px;">
+          <h3>Solicitar reposición</h3>
+          <select id="repoCode">${state.materials.map(m => `<option value="${esc(m.code)}">${esc(m.code)} · ${esc(m.name)} (${esc(normCeco(m.ceco))} · stock: ${m.stock})</option>`).join('')}</select>
+          <input id="repoQty" type="number" min="1" value="5" placeholder="Cantidad" />
+          <button class="primary" onclick="addRequest()">Enviar solicitud</button>
+        </div>`;
+      }
+
+      const filtered = state.materials
+        .map((m, idx) => ({ m, idx }))
+        .filter(({ m }) => cecoFilter === 'TODOS' || normCeco(m.ceco) === cecoFilter);
+
+      const lowStockCount = state.materials.filter(m => Number(m.stock) <= Number(m.min)).length;
+      html += `<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div>
+          <strong>Estado de inventario:</strong> ${state.materials.length} referencias ·
+          <span class="badge" style="background:${lowStockCount ? '#7f1d1d' : '#064e3b'};color:${lowStockCount ? '#fecaca' : '#a7f3d0'};">
+            ${lowStockCount} en stock mínimo o inferior
+          </span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label for="cecoFilterSelect" style="color:var(--muted);font-size:0.9em;margin:0;">CECO:</label>
+          <select id="cecoFilterSelect" onchange="setCecoFilter(this.value)" style="margin:0;padding:6px 10px;width:auto;">
+            <option value="TODOS" ${cecoFilter === 'TODOS' ? 'selected' : ''}>Todos (${state.materials.length})</option>
+            ${ALLOWED_CECO.map(c => `<option value="${c}" ${cecoFilter === c ? 'selected' : ''}>${c}</option>`).join('')}
+            <option value="SIN_CECO" ${cecoFilter === 'SIN_CECO' ? 'selected' : ''}>SIN_CECO</option>
+          </select>
+        </div>
+      </div>`;
+
+      html += `<table><thead><tr><th>Código</th><th>Material</th><th>Ubicación</th><th>CECO</th><th>Stock</th><th>Mín.</th></tr></thead><tbody>`;
+      html += filtered.length
+        ? filtered.map(({ m, idx }) => {
+            const currentCeco = normCeco(m.ceco);
+            const cecoCell = isSupervisor()
+              ? `<select onchange="setMaterialCeco(${idx}, this.value)" style="margin:0;padding:4px 6px;width:auto;">
+                   <option value="SIN_CECO" ${currentCeco === 'SIN_CECO' ? 'selected' : ''}>SIN_CECO</option>
+                   ${ALLOWED_CECO.map(c => `<option value="${c}" ${currentCeco === c ? 'selected' : ''}>${c}</option>`).join('')}
+                 </select>`
+              : esc(currentCeco);
+            const isLow = Number(m.stock) <= Number(m.min);
+            const rowStyle = isLow ? 'style="background:rgba(239,68,68,0.12);"' : '';
+            const stockBadge = isLow ? ` <span class="badge" style="background:#7f1d1d;color:#fecaca;">Bajo</span>` : '';
+            return `<tr ${rowStyle}><td>${esc(m.code)}</td><td>${esc(m.name)}</td><td>${esc(m.location)}</td><td>${cecoCell}</td><td>${m.stock}${stockBadge}</td><td>${m.min}</td></tr>`;
+          }).join('')
+        : `<tr><td colspan="6" style="color:var(--muted);text-align:center;">No hay materiales para el CECO seleccionado.</td></tr>`;
+      html += `</tbody></table><h3 style="margin-top:20px;">Solicitudes y pedidos de reposición (3 estados)</h3>`;
+      html += state.requests.length
+        ? state.requests.map((r, i) => {
+            const currentStatus = normalizeRequestStatus(r.status);
+            const dates = r.statusDates || {};
+            const dateLines = REQUEST_STATES
+              .filter(st => dates[st])
+              .map(st => `${st}: ${esc(new Date(dates[st]).toLocaleString('es-ES'))}`)
+              .join(' · ');
+            const isDelivered = currentStatus === 'pedido entregado';
+            const controls = canValidateRequests()
+              ? `<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;">
+                   <select id="reqStatus_${i}" style="width:auto;margin:0;padding:5px 8px;">
+                     ${REQUEST_STATES.map(st => `<option value="${st}" ${currentStatus === st ? 'selected' : ''}>${st}</option>`).join('')}
+                   </select>
+                   <button onclick="updateRequestStatus(${i})">Actualizar estado</button>
+                   ${(isDelivered && canDeleteDeliveredRequest()) ? `<button class="danger" onclick="deleteDeliveredRequest(${i})">Borrar del listado</button>` : ''}
+                 </div>`
+              : '';
+            const meta = r.validatedBy ? ` · Actualizado por: ${esc(r.validatedBy)}` : '';
+            return `<div class="card" style="margin-bottom:8px;">
+              <strong>${esc(r.code)}</strong> · Cant: ${r.qty} · Por: ${esc(r.by)} · Estado: <span class="badge">${esc(currentStatus)}</span>${meta}
+              ${dateLines ? `<div style="color:var(--muted);font-size:0.82em;margin-top:6px;">Fechas: ${dateLines}</div>` : ''}
+              ${controls}
+            </div>`;
+          }).join('')
+        : '<p style="color:var(--muted);">Sin solicitudes pendientes.</p>';
+
+      const rawHistory = Array.isArray(state.orderHistory) ? state.orderHistory : [];
+      const history = canViewDeletedHistory()
+        ? rawHistory
+        : rawHistory.filter(h => !(h && (h.hiddenForStaff || h.archivedAt)));
+      const exportBtn = canViewDeletedHistory()
+        ? `<button type="button" onclick="exportOrderHistoryCsv()" style="padding:6px 12px;font-size:0.86em;">Exportar histórico CSV</button>`
+        : '';
+      html += `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:24px;margin-bottom:10px;">
+        <h3 style="margin:0;">Histórico de pedidos (${history.length})</h3>
+        ${exportBtn}
+      </div>`;
+      html += history.length
+        ? history.map(h => {
+            const hDates = h.statusDates || {};
+            const hDateStr = REQUEST_STATES
+              .filter(st => hDates[st])
+              .map(st => `${st}: ${esc(new Date(hDates[st]).toLocaleString('es-ES'))}`)
+              .join(' · ');
+            return `<div class="card" style="margin-bottom:8px;opacity:0.92;">
+              <strong>${esc(h.code)}</strong> · Cant: ${h.qty} · Solicitado por: ${esc(h.by)} · Estado final: <span class="badge">${esc(normalizeRequestStatus(h.status))}</span>
+              ${h.archivedBy ? ` · Archivado/borrado por: ${esc(h.archivedBy)}${h.archivedAt ? ` (${esc(new Date(h.archivedAt).toLocaleString('es-ES'))})` : ''}` : ''}
+              ${(canViewDeletedHistory() && (h.hiddenForStaff || h.archivedAt)) ? ` <span class="badge" style="background:#7f1d1d;color:#fecaca;">Oculto para el resto del personal</span>` : ''}
+              ${hDateStr ? `<div style="color:var(--muted);font-size:0.82em;margin-top:6px;">Fechas: ${hDateStr}</div>` : ''}
+            </div>`;
+          }).join('')
+        : '<p style="color:var(--muted);">Sin registros en el histórico.</p>';
+      box.innerHTML = html;
+    }
+
+    function addRequest() {
+      const code = document.getElementById('repoCode').value;
+      const qty = Number(document.getElementById('repoQty').value || 1);
+      const now = new Date().toISOString();
+      const initialStatus = 'solicitud reposición';
+      const entry = {
+        code,
+        qty,
+        by: currentUser.name,
+        status: initialStatus,
+        date: now,
+        statusDates: { [initialStatus]: now }
+      };
+      state.requests.unshift(entry);
+      state.orderHistory = Array.isArray(state.orderHistory) ? state.orderHistory : [];
+      state.orderHistory.unshift({ ...entry, statusDates: { ...entry.statusDates } });
+      saveLocalState();
+      markPendingConsolidation();
+      renderApp();
+    }
+
+    function updateRequestStatus(index) {
+      if (!canValidateRequests()) {
+        return alert('Solo el supervisor y los editores responsables pueden cambiar el estado de los pedidos.');
+      }
+      const sel = document.getElementById('reqStatus_' + index);
+      const req = state.requests[index];
+      if (!sel || !req) return;
+      const now = new Date().toISOString();
+      const nextStatus = normalizeRequestStatus(sel.value);
+      req.status = nextStatus;
+      req.validatedBy = currentUser.name;
+      req.validatedAt = now;
+      req.statusDates = { ...(req.statusDates || {}), [nextStatus]: now };
+
+      state.orderHistory = Array.isArray(state.orderHistory) ? state.orderHistory : [];
+      const histIdx = state.orderHistory.findIndex(h => h.date === req.date && h.code === req.code && h.by === req.by);
+      const snapshot = { ...req, statusDates: { ...req.statusDates } };
+      if (histIdx >= 0) state.orderHistory[histIdx] = snapshot;
+      else state.orderHistory.unshift(snapshot);
+
+      saveLocalState();
+      markPendingConsolidation();
+      renderApp();
+    }
+
+    function deleteDeliveredRequest(index) {
+      if (!canDeleteDeliveredRequest()) {
+        return alert('Solo el supervisor o los editores responsables pueden borrar pedidos entregados.');
+      }
+      const req = state.requests[index];
+      if (!req) return;
+      if (normalizeRequestStatus(req.status) !== 'pedido entregado') {
+        return alert('Solo se pueden borrar del listado los pedidos en estado "pedido entregado".');
+      }
+      const now = new Date().toISOString();
+      state.orderHistory = Array.isArray(state.orderHistory) ? state.orderHistory : [];
+      const histIdx = state.orderHistory.findIndex(h => h.date === req.date && h.code === req.code && h.by === req.by);
+      const archived = {
+        ...req,
+        status: 'pedido entregado',
+        statusDates: { ...(req.statusDates || {}), 'pedido entregado': (req.statusDates && req.statusDates['pedido entregado']) || now },
+        archivedBy: currentUser.name,
+        archivedAt: now,
+        hiddenForStaff: true,
+        deletedByRole: currentUser.role
+      };
+      if (histIdx >= 0) state.orderHistory[histIdx] = archived;
+      else state.orderHistory.unshift(archived);
+
+      state.requests.splice(index, 1);
+      saveLocalState();
+      markPendingConsolidation();
+      renderApp();
+    }
+
+    function setCecoFilter(value) {
+      const clean = String(value || 'TODOS').toUpperCase().replace(/\s+/g, '').trim();
+      cecoFilter = clean === 'TODOS' ? 'TODOS' : normCeco(clean);
+      renderApp();
+    }
+
+    function setMaterialCeco(index, ceco) {
+      if (!isSupervisor()) return;
+      const m = state.materials[index];
+      if (!m) return;
+      m.ceco = normCeco(ceco);
+      saveLocalState();
+      renderApp();
+    }
+
+    function importMaterialsCsv(event) {
+      if (!isSupervisor()) return;
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const lines = String(reader.result || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length < 2) return alert('El CSV está vacío o no tiene filas de datos.');
+        const rows = lines.slice(1).map(line => {
+          const parts = line.split(',').map(p => p.replace(/^"|"$/g, '').trim());
+          return {
+            code: parts[0] || '',
+            name: parts[1] || '',
+            location: parts[2] || 'Sin ubicar',
+            stock: Number(parts[3] ?? 0) || 0,
+            min: Number(parts[4] ?? 0) || 0,
+            ceco: normCeco(parts[5])
+          };
+        }).filter(m => m.code && m.name);
+
+        if (!rows.length) return alert('No se encontraron filas válidas con code y name.');
+        state.materials = rows;
+        saveLocalState();
+        renderApp();
+        alert(`Importados ${rows.length} materiales. Pulsa Guardar Drive para sincronizar.`);
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function renderUsers(box) {
+      const counts = state.users.reduce((acc, u) => (acc[u.role] = (acc[u.role] || 0) + 1, acc), {});
+      let html = `<div class="card" style="margin-bottom:14px;">
+        <strong>Cupos:</strong> Supervisor ${counts.supervisor||0}/1 · Editores ${counts.editor||0}/2 · Reposición ${counts.repo||0}/3 · Enfermeras/os ${counts.nurse||0} · Auxiliares ${counts.aux||0}
+      </div>
+      <div class="card" style="margin-bottom:14px;">
+        <h3>Añadir usuario</h3>
+        <input id="uName" placeholder="Nombre o puesto" />
+        <input id="uPin" maxlength="4" placeholder="PIN (4 dígitos)" />
+        <select id="uRole">
+          <option value="editor">${ROLE_LABELS.editor} (máx. 2)</option>
+          <option value="repo">${ROLE_LABELS.repo} (máx. 3)</option>
+          <option value="nurse">${ROLE_LABELS.nurse} (solo lectura)</option>
+          <option value="aux">${ROLE_LABELS.aux} (solo lectura)</option>
+        </select>
+        <button class="primary" onclick="addUser()">Crear usuario</button>
+      </div>
+      <table><thead><tr><th>Usuario</th><th>Rol</th><th>PIN</th><th></th></tr></thead><tbody>`;
+      html += state.users.map((u, idx) => `<tr><td>${esc(u.name)}</td><td>${ROLE_LABELS[u.role]}</td><td>••••</td><td>${u.role !== 'supervisor' ? `<button onclick="delUser(${idx})">Eliminar</button>` : ''}</td></tr>`).join('');
+      html += '</tbody></table>';
+      box.innerHTML = html;
+    }
+
+    function addUser() {
+      const name = document.getElementById('uName').value.trim();
+      const pin = document.getElementById('uPin').value.trim();
+      const role = document.getElementById('uRole').value;
+      if (!name || !/^\d{4}$/.test(pin)) return alert('Indica nombre y PIN de 4 dígitos.');
+      if (state.users.some(u => u.pin === pin)) return alert('Ese PIN ya está en uso.');
+      if (QUOTAS[role] && state.users.filter(u => u.role === role).length >= QUOTAS[role]) {
+        return alert('Cupo máximo alcanzado para este rol.');
+      }
+      state.users.push({ name, pin, role });
+      saveLocalState();
+      renderApp();
+    }
+
+    function delUser(idx) {
+      state.users.splice(idx, 1);
+      saveLocalState();
+      renderApp();
+    }
+
+    function renderAiConfig(box) {
+      box.innerHTML = `<div class="card">
+        <h3>Programación del Asistente IA Interno (100% local)</h3>
+        <label><input type="checkbox" id="aiEnabled" ${state.ai.enabled ? 'checked' : ''} style="width:auto;" /> Activar asistente para el personal</label>
+        <input id="aiName" value="${esc(state.ai.name)}" placeholder="Nombre del asistente" />
+        <input id="aiWelcome" value="${esc(state.ai.welcome)}" placeholder="Mensaje de bienvenida" />
+        <input id="aiReject" value="${esc(state.ai.reject)}" placeholder="Mensaje de rechazo fuera de ámbito" />
+        <button class="primary" onclick="saveAiConfig()">Guardar configuración IA</button>
+      </div>`;
+    }
+
+    function saveAiConfig() {
+      state.ai.enabled = document.getElementById('aiEnabled').checked;
+      state.ai.name = document.getElementById('aiName').value.trim() || 'Asistente IA Interno';
+      state.ai.welcome = document.getElementById('aiWelcome').value.trim();
+      state.ai.reject = document.getElementById('aiReject').value.trim();
+      saveLocalState();
+      updateAiVisibility();
+      alert('Configuración IA guardada.');
+    }
+
+    function renderAppConfig(box) {
+      const b = normalizeBranding(state.branding);
+      box.innerHTML = `<div class="card">
+        <h3>Configuración de la app (Supervisor)</h3>
+        <p style="color:var(--muted);font-size:0.88em;">Personaliza el color de fondo, logotipo y tipografía de la app. Recuerda pulsar Guardar Drive para publicar.</p>
+        <label style="display:block;font-size:0.88em;color:var(--muted);margin-bottom:6px;">Color de fondo de la app</label>
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;">
+          <input id="appBgColorPicker" type="color" value="${esc(b.bgColor)}" style="width:72px;height:42px;margin:0;padding:2px;" oninput="document.getElementById('appBgColorHex').value=this.value" />
+          <input id="appBgColorHex" value="${esc(b.bgColor)}" maxlength="7" style="max-width:140px;margin:0;" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value))document.getElementById('appBgColorPicker').value=this.value" />
+        </div>
+        <label style="display:block;font-size:0.88em;color:var(--muted);margin-bottom:6px;">Logo de la app (PNG, JPG, WEBP o SVG · máx. 500 KB)</label>
+        <input id="appLogoInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onchange="uploadLogoFile(event)" />
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px;">
+          <div>
+            <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Tipo de letra</label>
+            <select id="appFontFamily">
+              ${FONT_FAMILIES.map(f => `<option value="${esc(f.css)}" ${b.fontFamily === f.css ? 'selected' : ''}>${f.label}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Tamaño base</label>
+            <select id="appFontSize">
+              ${FONT_SIZES.map(sz => `<option value="${sz}" ${b.fontSize === sz ? 'selected' : ''}>${sz}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Grosor</label>
+            <select id="appFontWeight">
+              ${FONT_WEIGHTS.map(w => `<option value="${w.id}" ${b.fontWeight === w.id ? 'selected' : ''}>${w.label}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Estilo</label>
+            <select id="appFontStyle">
+              ${FONT_STYLES.map(s => `<option value="${s.id}" ${b.fontStyle === s.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          <button class="primary" onclick="saveAppConfig()">Guardar configuración</button>
+          <button onclick="resetAppConfig()">Restaurar por defecto</button>
+        </div>
+      </div>`;
+    }
+
+    function uploadLogoFile(event) {
+      if (!isSupervisor()) return;
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (file.size > 500 * 1024) {
+        event.target.value = '';
+        return alert('El logotipo supera 500 KB. Usa una imagen más ligera.');
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.branding = normalizeBranding({
+          ...state.branding,
+          logoDataUrl: String(reader.result || '')
+        });
+        saveLocalState();
+        applyBranding();
+        renderApp();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function saveAppConfig() {
+      if (!isSupervisor()) return;
+      const hex = String(document.getElementById('appBgColorHex').value || '').trim();
+      if (!/^#[0-9a-fA-F]{6}$/.test(hex)) {
+        return alert('Introduce un color hexadecimal válido, por ejemplo #0b1522.');
+      }
+      state.branding = normalizeBranding({
+        ...state.branding,
+        bgColor: hex,
+        fontFamily: document.getElementById('appFontFamily').value,
+        fontSize: document.getElementById('appFontSize').value,
+        fontWeight: document.getElementById('appFontWeight').value,
+        fontStyle: document.getElementById('appFontStyle').value
+      });
+      saveLocalState();
+      applyBranding();
+      renderApp();
+      alert('Configuración visual guardada en local. Pulsa Guardar Drive para sincronizar.');
+    }
+
+    function resetAppConfig() {
+      if (!isSupervisor()) return;
+      state.branding = cloneData(DEFAULT_STATE.branding);
+      saveLocalState();
+      applyBranding();
+      renderApp();
+      alert('Apariencia restaurada por defecto. Pulsa Guardar Drive para sincronizar.');
+    }
+
+    function renderDriveConfig(box) {
+      box.innerHTML = `<div class="card" style="margin-bottom:14px;">
+        <h3>Conexión Google Apps Script (Producción)</h3>
+        <input id="driveUrlInput" value="${esc(state.driveUrl)}" placeholder="https://script.google.com/macros/s/.../exec" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="primary" onclick="saveDriveUrl()">Guardar URL</button>
+          <button onclick="testDriveConnection()">Probar lectura Drive</button>
+          <button onclick="exportStateJson()">Exportar respaldo JSON</button>
+          <label style="margin:0;cursor:pointer;">
+            <span class="badge" style="padding:11px 14px;display:inline-block;">Importar JSON</span>
+            <input type="file" accept="application/json,.json" onchange="importStateJson(event)" style="display:none;" />
+          </label>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Plantilla mínima de Google Apps Script (doGet / doPost)</h3>
+        <p style="color:var(--muted);font-size:0.86em;">Si vas a desplegar un nuevo Web App en Drive, usa este código y publícalo con acceso "Cualquier persona" (o restringido según tu dominio).</p>
+        <textarea rows="10" readonly style="font-family:ui-monospace,monospace;font-size:0.82em;">const PROP_KEY = 'CHUIMI_HEMO_STATE_V1';
+function doGet() {
+  const raw = PropertiesService.getScriptProperties().getProperty(PROP_KEY);
+  return ContentService.createTextOutput(raw || JSON.stringify({ ok: true, updatedAt: '', data: {} }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) {
+  const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  if (body.actorRole !== 'supervisor') {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Solo supervisor' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  const payload = JSON.stringify({ ok: true, updatedAt: new Date().toISOString(), data: body.data || {} });
+  PropertiesService.getScriptProperties().setProperty(PROP_KEY, payload);
+  return ContentService.createTextOutput(payload).setMimeType(ContentService.MimeType.JSON);
+}</textarea>
+      </div>`;
+    }
+
+    async function testDriveConnection() {
+      const url = (document.getElementById('driveUrlInput')?.value || state.driveUrl || '').trim();
+      if (!url) return alert('Introduce una URL /exec primero.');
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        const json = await res.json();
+        if (json && json.ok !== false) {
+          alert('Conexión OK con Google Apps Script.' + (json.updatedAt ? '\nÚltima actualización: ' + json.updatedAt : ''));
+        } else {
+          alert('Respuesta recibida pero con ok=false.');
+        }
+      } catch (err) {
+        alert('Error al probar Drive: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    function exportStateJson() {
+      if (!isSupervisor()) return;
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `respaldo_hemodinamica_chuimi_${new Date().toISOString().slice(0,10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function importStateJson(event) {
+      if (!isSupervisor()) return;
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          if (!parsed || typeof parsed !== 'object') return alert('JSON inválido.');
+          applyRemoteStateSafely(parsed, new Date().toISOString());
+          alert('Respaldo JSON importado en local. Pulsa Guardar Drive para consolidar.');
+        } catch {
+          alert('No se pudo leer el archivo JSON.');
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function saveDriveUrl() {
+      state.driveUrl = document.getElementById('driveUrlInput').value.trim();
+      saveLocalState();
+      alert('URL guardada.');
+    }
+
+    function applyRemoteStateSafely(incoming, updatedAt = '') {
+      if (!incoming || typeof incoming !== 'object') return;
+      if (updatedAt && updatedAt === lastDriveUpdatedAt) return;
+
+      const remoteUsers = Array.isArray(incoming.users) && incoming.users.length
+        ? incoming.users
+        : state.users;
+
+      const nextUsers = (currentUser && currentUser.role === 'supervisor')
+        ? mergeUsersFromDrive(remoteUsers, state.users)
+        : remoteUsers;
+
+      const nextMaterials = Array.isArray(incoming.materials) && incoming.materials.length
+        ? normalizeMaterials(incoming.materials)
+        : state.materials;
+
+      const nextSections = Array.isArray(incoming.sections) && incoming.sections.length
+        ? normalizeSections(incoming.sections)
+        : state.sections;
+
+      state = {
+        ...DEFAULT_STATE,
+        ...state,
+        ...incoming,
+        users: nextUsers,
+        materials: nextMaterials,
+        sections: nextSections,
+        requests: Array.isArray(incoming.requests) ? incoming.requests : state.requests,
+        orderHistory: Array.isArray(incoming.orderHistory) ? normalizeOrderHistory(incoming.orderHistory) : normalizeOrderHistory(state.orderHistory),
+        branding: normalizeBranding(incoming.branding || state.branding),
+        ai: { ...DEFAULT_STATE.ai, ...(state.ai || {}), ...(incoming.ai || {}) },
+        driveUrl: state.driveUrl || DEFAULT_STATE.driveUrl
+      };
+
+      if (currentUser) {
+        const refreshed = state.users.find(u => u.pin === currentUser.pin);
+        if (refreshed) {
+          currentUser = refreshed;
+          document.getElementById('sessionBadge').textContent = `${currentUser.name} · ${ROLE_LABELS[currentUser.role]}`;
+        }
+      }
+
+      if (updatedAt && updatedAt !== lastDriveUpdatedAt) {
+        lastDriveUpdatedAt = updatedAt;
+        pendingLocalConsolidation = false;
+      }
+
+      saveLocalState();
+      applyBranding();
+      updateHeaderPermissions();
+      updateAiVisibility();
+
+      const activeTag = document.activeElement && document.activeElement.tagName;
+      if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag)) {
+        renderApp();
+      }
+    }
+
+    async function syncFromDrive({ silent = false } = {}) {
+      const url = state.driveUrl || DEFAULT_STATE.driveUrl;
+      if (!url) {
+        if (!silent) alert('Configura primero la URL /exec en BD Drive.');
+        return;
+      }
+      if (isSyncingFromDrive) return;
+      isSyncingFromDrive = true;
+
+      const statusEl = document.getElementById('syncStatus');
+      if (!silent) statusEl.textContent = 'Leyendo Drive...';
+
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        const json = await res.json();
+        if (!json || json.ok === false) throw new Error((json && json.error) || 'Respuesta inválida');
+
+        const incoming = json.data && typeof json.data === 'object' ? json.data : json;
+        applyRemoteStateSafely(incoming, json.updatedAt || '');
+        statusEl.textContent = 'Sincronizado Drive';
+      } catch (err) {
+        statusEl.textContent = 'Error lectura Drive';
+        if (!silent) alert('Error al leer Drive: ' + (err && err.message ? err.message : err));
+      } finally {
+        isSyncingFromDrive = false;
+      }
+    }
+
+    async function syncToDrive() {
+      if (!canWriteDrive()) {
+        alert('Solo el supervisor puede guardar cambios en Google Drive.');
+        return;
+      }
+      const url = state.driveUrl || DEFAULT_STATE.driveUrl;
+      if (!url) return alert('Configura primero la URL /exec en BD Drive.');
+
+      const statusEl = document.getElementById('syncStatus');
+      statusEl.textContent = 'Guardando Drive...';
+
+      const payload = {
+        actorRole: currentUser.role,
+        actorPin: currentUser.pin,
+        updatedBy: currentUser.name,
+        data: {
+          ...state,
+          branding: normalizeBranding(state.branding),
+          materials: normalizeMaterials(state.materials),
+          sections: normalizeSections(state.sections)
+        }
+      };
+
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        saveLocalState();
+        pendingLocalConsolidation = false;
+        updatePendingConsolidationBadge();
+        statusEl.textContent = 'Enviado a Drive';
+        setTimeout(() => syncFromDrive({ silent: true }), 1500);
+        alert('Enviado a Google Drive. Se verificará la lectura automáticamente.');
+      } catch (err) {
+        statusEl.textContent = 'Error Drive';
+        alert('Error al guardar en Drive: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    function startAutoSyncForProfile() {
+      stopAutoSyncForProfile();
+      syncFromDrive({ silent: true });
+      autoSyncTimer = setInterval(() => {
+        if (!document.hidden && currentUser) {
+          syncFromDrive({ silent: true });
+        }
+      }, 60000);
+    }
+
+    function stopAutoSyncForProfile() {
+      if (autoSyncTimer) {
+        clearInterval(autoSyncTimer);
+        autoSyncTimer = null;
+      }
+    }
+
+    function updateAiVisibility() {
+      document.getElementById('aiFab').classList.toggle('hidden', !state.ai.enabled);
+      document.getElementById('aiTitle').textContent = state.ai.name;
+      const log = document.getElementById('aiLog');
+      if (!log.children.length) {
+        log.innerHTML = `<div class="msg">${esc(state.ai.welcome)}</div>`;
+      }
+    }
+
+    function toggleAi() {
+      document.getElementById('aiPanel').classList.toggle('hidden');
+    }
+
+    function askLocalAi() {
+      const inp = document.getElementById('aiInput');
+      const q = inp.value.trim();
+      if (!q) return;
+      inp.value = '';
+      const log = document.getElementById('aiLog');
+      log.innerHTML += `<div class="msg user">${esc(q)}</div>`;
+
+      const ql = q.toLowerCase();
+      const corpus = [];
+      for (const s of state.sections) {
+        if (state.ai.allowedSections.includes(s.id)) {
+          if (String(s.content || '').trim()) corpus.push(`${s.title}: ${s.content}`);
+          const atts = normalizeAttachments(s.attachments, s.id);
+          for (const a of atts) {
+            const kindLabel = a.kind === 'video' ? 'Video' : 'PDF';
+            const subj = a.subject ? ` (${a.subject})` : '';
+            corpus.push(`${kindLabel} en ${s.title}: ${a.title}${subj}`);
+          }
+        }
+      }
+      if (state.ai.allowedSections.includes('materials')) {
+        for (const m of state.materials) corpus.push(`Material ${m.code} ${m.name} stock ${m.stock} en ${m.location}`);
+      }
+      for (const r of state.ai.rules) {
+        if (r.keywords.split(',').some(k => ql.includes(k.trim().toLowerCase()))) corpus.push(r.answer);
+      }
+
+      const terms = ql.split(/\W+/).filter(w => w.length > 3);
+      const hits = corpus.filter(line => terms.some(t => line.toLowerCase().includes(t)));
+      const reply = hits.length ? hits.slice(0, 2).join(' | ') : state.ai.reject;
+      log.innerHTML += `<div class="msg">${esc(reply)}</div>`;
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function exportOrderHistoryCsv() {
+      if (!canViewDeletedHistory()) return;
+      const rawHistory = normalizeOrderHistory(state.orderHistory);
+      const header = ['codigo', 'cantidad', 'solicitado_por', 'estado_final', 'fecha_solicitud', 'validado_por', 'archivado_por', 'fecha_archivo', 'oculto_personal'];
+      const rows = rawHistory.map(h => [
+        h.code,
+        h.qty,
+        h.by,
+        h.status,
+        h.date,
+        h.validatedBy,
+        h.archivedBy,
+        h.archivedAt,
+        h.hiddenForStaff ? 'SI' : 'NO'
+      ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+      const csv = '﻿' + [header.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `historico_pedidos_chuimi_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const loginVisible = !document.getElementById('loginView').classList.contains('hidden');
+      if (!loginVisible) return;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        pressKey(e.key);
+      } else if (e.key === 'Backspace' || e.key === 'Escape') {
+        e.preventDefault();
+        pressKey('C');
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        pressKey('OK');
+      }
+    });
+
+    applyBranding();
+    renderPinPad();
+  </script>
+</body>
+</html>
