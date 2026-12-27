@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hemodinámica · CHUIMI · v2.4</title>
+  <title>Hemodinámica · CHUIMI · v2.5.0</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -161,7 +161,8 @@
         { id: 'turnos', title: 'Distribución Semanal', color: '#0284c7', icon: '📅', content: '', updatedBy: '', updatedAt: '', attachments: [] },
         { id: 'protocolos', title: 'Protocolos', color: '#0d9488', icon: '📋', content: '', updatedBy: '', updatedAt: '', attachments: [] },
         { id: 'equipamiento', title: 'Equipamiento', color: '#4f46e5', icon: '🩺', content: '', updatedBy: '', updatedAt: '', attachments: [] },
-        { id: 'farmacos', title: 'Guías Farmacológicas', color: '#d97706', icon: '💊', content: '', updatedBy: '', updatedAt: '', attachments: [] }
+        { id: 'farmacos', title: 'Guías Farmacológicas', color: '#d97706', icon: '💊', content: '', updatedBy: '', updatedAt: '', attachments: [] },
+        { id: 'libres', title: 'Libres de Guardia pendientes', color: '#059669', icon: '🗓️', content: '', updatedBy: '', updatedAt: '', attachments: [] }
       ],
       materials: [
         { code: 'Z-101', name: 'Introductor radial 6F', location: 'Almacén A', stock: 18, min: 10, ceco: 'SIN_CECO' },
@@ -169,12 +170,13 @@
       ],
       requests: [],
       orderHistory: [],
+      personalPdfs: {},
       ai: {
         enabled: true,
         name: 'Asistente IA Interno',
         welcome: 'Consulta únicamente información interna cargada en la aplicación.',
         reject: 'Solo puedo responder sobre contenidos internos autorizados de este servicio.',
-        allowedSections: ['turnos', 'protocolos', 'equipamiento', 'farmacos', 'materials'],
+        allowedSections: ['turnos', 'protocolos', 'equipamiento', 'farmacos', 'libres', 'materials'],
         rules: [{ keywords: 'pin,acceso', answer: 'Los PIN son personales y no se muestran en pantalla.' }]
       }
     };
@@ -333,6 +335,7 @@
         merged.materials = normalizeMaterials(merged.materials);
         merged.sections = normalizeSections(merged.sections);
         merged.orderHistory = normalizeOrderHistory(merged.orderHistory);
+        merged.personalPdfs = normalizePersonalPdfs(merged.personalPdfs);
         return merged;
       } catch {
         return cloneData(DEFAULT_STATE);
@@ -411,6 +414,26 @@
           deletedByRole: h && h.deletedByRole ? String(h.deletedByRole) : ''
         };
       });
+    }
+
+    function normalizePersonalPdfs(map) {
+      if (!map || typeof map !== 'object') return {};
+      const out = {};
+      for (const [pin, list] of Object.entries(map)) {
+        const cleanPin = String(pin || '').trim();
+        if (!/^\d{4}$/.test(cleanPin)) continue;
+        const pdfs = normalizeAttachments(list, 'libres').filter(a => a.kind === 'pdf');
+        if (pdfs.length) out[cleanPin] = pdfs;
+      }
+      return out;
+    }
+
+    function canManagePersonalPdfs() {
+      return isSupervisor();
+    }
+
+    function getUserKey(u) {
+      return u && u.pin ? String(u.pin).trim() : '';
     }
 
     function canViewDeletedHistory() {
@@ -587,16 +610,19 @@
         if (!s) {
           openSectionId = null;
         } else {
-          const attachments = normalizeAttachments(s.attachments, s.id);
-          const pdfs = attachments.filter(a => a.kind === 'pdf');
-          const videos = supportsVideoSection(s.id) ? attachments.filter(a => a.kind === 'video') : [];
-          const hasText = Boolean(String(s.content || '').trim());
-          const canEdit = canEditSectionContent();
+          const isLibres = s.id === 'libres';
+          const personalMap = normalizePersonalPdfs(state.personalPdfs);
+          const myPin = getUserKey(currentUser);
+          const attachments = isLibres ? [] : normalizeAttachments(s.attachments, s.id);
+          const pdfs = isLibres ? (personalMap[myPin] || []) : attachments.filter(a => a.kind === 'pdf');
+          const videos = (!isLibres && supportsVideoSection(s.id)) ? attachments.filter(a => a.kind === 'video') : [];
+          const hasText = !isLibres && Boolean(String(s.content || '').trim());
+          const canEdit = isLibres ? canManagePersonalPdfs() : canEditSectionContent();
           const subjectLabel = s.id === 'equipamiento' ? 'Equipo' : 'Procedimiento';
 
           const renderMediaCard = (a, globalIdx) => {
             const roleLabel = a.addedByRole === 'supervisor' ? 'Supervisor' : 'Enfermera/o Fijo Mañanas';
-            const viewerKey = `${s.id}_${globalIdx}`;
+            const viewerKey = isLibres ? `libres_${myPin}_${globalIdx}` : `${s.id}_${globalIdx}`;
             const isOpen = expandedMediaKey === viewerKey;
             const isVideo = a.kind === 'video';
             const icon = isVideo ? '🎬' : '📄';
@@ -604,16 +630,20 @@
               ? (isOpen ? 'Ocultar video' : 'Reproducir video')
               : (isOpen ? 'Ocultar PDF' : 'Consultar PDF');
             const openBtn = a.dataUrl
-              ? `<button onclick="toggleMediaViewer('${s.id}', ${globalIdx})" style="padding:6px 12px;font-size:0.86em;">${actionLabel}</button>`
+              ? `<button onclick="toggleMediaViewer('${isLibres ? 'libres_' + myPin : s.id}', ${globalIdx})" style="padding:6px 12px;font-size:0.86em;">${actionLabel}</button>`
               : '';
             const dl = a.dataUrl
               ? `<a href="${a.dataUrl}" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
               : '<span style="color:var(--muted);font-size:0.85em;">Sin archivo</span>';
             const editBtn = canEdit
-              ? `<button onclick="renameSectionMedia('${s.id}', ${globalIdx})" style="padding:6px 10px;font-size:0.84em;">Editar título/${subjectLabel.toLowerCase()}</button>`
+              ? (isLibres
+                  ? `<button onclick="renamePersonalPdf('${myPin}', ${globalIdx})" style="padding:6px 10px;font-size:0.84em;">Editar título</button>`
+                  : `<button onclick="renameSectionMedia('${s.id}', ${globalIdx})" style="padding:6px 10px;font-size:0.84em;">Editar título/${subjectLabel.toLowerCase()}</button>`)
               : '';
             const delBtn = canEdit
-              ? `<button class="danger" onclick="deleteSectionFile('${s.id}', ${globalIdx})" style="padding:6px 10px;font-size:0.84em;">Eliminar</button>`
+              ? (isLibres
+                  ? `<button class="danger" onclick="deletePersonalPdf('${myPin}', ${globalIdx})" style="padding:6px 10px;font-size:0.84em;">Eliminar</button>`
+                  : `<button class="danger" onclick="deleteSectionFile('${s.id}', ${globalIdx})" style="padding:6px 10px;font-size:0.84em;">Eliminar</button>`)
               : '';
             let preview = '';
             if (isOpen && a.dataUrl) {
@@ -661,14 +691,28 @@
             }
           }
 
-          html += `<h3 style="margin-top:20px;margin-bottom:10px;">Documentos PDF (${pdfs.length})</h3>`;
+          html += `<h3 style="margin-top:20px;margin-bottom:10px;">${isLibres ? `Tus PDFs de libres pendientes (${pdfs.length})` : `Documentos PDF (${pdfs.length})`}</h3>`;
           if (pdfs.length) {
-            html += pdfs.map(p => renderMediaCard(p, attachments.indexOf(p))).join('');
+            html += pdfs.map((p, idx) => renderMediaCard(p, isLibres ? idx : attachments.indexOf(p))).join('');
           } else {
-            html += `<p style="color:var(--muted);">No hay archivos PDF subidos en esta sección.</p>`;
+            html += `<p style="color:var(--muted);">${isLibres ? 'No tienes PDFs asignados actualmente.' : 'No hay archivos PDF subidos en esta sección.'}</p>`;
           }
 
-          if (canEdit) {
+          if (isLibres && isSupervisor()) {
+            const usersOpts = state.users
+              .map(u => `<option value="${esc(u.pin)}">${esc(u.name)} · ${esc(ROLE_LABELS[u.role] || u.role)}</option>`)
+              .join('');
+            html += `<div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--border);">
+              <h3>Asignar PDF exclusivo a un usuario (solo Supervisor)</h3>
+              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Usuario destinatario</label>
+              <select id="libresTargetPin">${usersOpts}</select>
+              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Título del justificante / días pendientes</label>
+              <input id="libresTitle" placeholder="Ej. Días libres pendientes · Dic 2026" />
+              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Archivo PDF (hasta 2,5 MB)</label>
+              <input id="libresFile" type="file" accept="application/pdf,.pdf" style="padding:5px;" />
+              <button class="primary" onclick="uploadPersonalPdf()">Subir PDF al usuario</button>
+            </div>`;
+          } else if (canEdit) {
             const acceptTypes = supportsVideoSection(s.id)
               ? 'application/pdf,.pdf,video/mp4,video/webm,video/ogg,video/quicktime,.mp4,.webm,.ogg,.mov'
               : 'application/pdf,.pdf';
@@ -709,13 +753,18 @@
       }
 
       let html = '<div class="grid">';
+      const personalMapGrid = normalizePersonalPdfs(state.personalPdfs);
+      const myPinGrid = getUserKey(currentUser);
       for (const s of state.sections) {
-        const attachments = normalizeAttachments(s.attachments, s.id);
-        const pdfs = attachments.filter(a => a.kind === 'pdf');
-        const videos = supportsVideoSection(s.id) ? attachments.filter(a => a.kind === 'video') : [];
-        const summary = supportsVideoSection(s.id)
-          ? `${pdfs.length} PDF · ${videos.length} video(s)`
-          : `${pdfs.length} PDF disponible(s) para consulta`;
+        const isLibresCard = s.id === 'libres';
+        const attachments = isLibresCard ? [] : normalizeAttachments(s.attachments, s.id);
+        const pdfs = isLibresCard ? (personalMapGrid[myPinGrid] || []) : attachments.filter(a => a.kind === 'pdf');
+        const videos = (!isLibresCard && supportsVideoSection(s.id)) ? attachments.filter(a => a.kind === 'video') : [];
+        const summary = isLibresCard
+          ? `${pdfs.length} PDF asignado(s) a tu usuario`
+          : (supportsVideoSection(s.id)
+              ? `${pdfs.length} PDF · ${videos.length} video(s)`
+              : `${pdfs.length} PDF disponible(s) para consulta`);
         html += `<div class="card section-access-card" style="border-top:4px solid ${s.color};" data-section-id="${s.id}" role="button" tabindex="0">
           <div style="font-size:1.35em;">${s.icon} <strong>${esc(s.title)}</strong></div>
           <p style="color:var(--muted);margin:10px 0 12px;font-size:0.92em;">${esc(summary)}</p>
@@ -1379,6 +1428,7 @@ function doPost(e) {
         sections: nextSections,
         requests: Array.isArray(incoming.requests) ? incoming.requests : state.requests,
         orderHistory: Array.isArray(incoming.orderHistory) ? normalizeOrderHistory(incoming.orderHistory) : normalizeOrderHistory(state.orderHistory),
+        personalPdfs: normalizePersonalPdfs(incoming.personalPdfs || state.personalPdfs),
         branding: normalizeBranding(incoming.branding || state.branding),
         ai: { ...DEFAULT_STATE.ai, ...(state.ai || {}), ...(incoming.ai || {}) },
         driveUrl: state.driveUrl || DEFAULT_STATE.driveUrl
@@ -1455,7 +1505,8 @@ function doPost(e) {
           ...state,
           branding: normalizeBranding(state.branding),
           materials: normalizeMaterials(state.materials),
-          sections: normalizeSections(state.sections)
+          sections: normalizeSections(state.sections),
+          personalPdfs: normalizePersonalPdfs(state.personalPdfs)
         }
       };
 
@@ -1568,6 +1619,73 @@ function doPost(e) {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+    }
+
+    function uploadPersonalPdf() {
+      if (!isSupervisor()) return alert('Solo el supervisor puede asignar PDFs personales.');
+      const targetPin = String(document.getElementById('libresTargetPin')?.value || '').trim();
+      const titleInput = document.getElementById('libresTitle');
+      const fileInput = document.getElementById('libresFile');
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (!targetPin) return alert('Selecciona un usuario.');
+      if (!file) return alert('Selecciona un archivo PDF.');
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      if (!isPdf) {
+        fileInput.value = '';
+        return alert('Solo se admiten archivos PDF.');
+      }
+      if (file.size > 2.5 * 1024 * 1024) {
+        fileInput.value = '';
+        return alert('El PDF supera 2,5 MB.');
+      }
+      const title = (titleInput && titleInput.value.trim()) || file.name.replace(/\.pdf$/i, '').trim() || 'Libres pendientes';
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.personalPdfs = normalizePersonalPdfs(state.personalPdfs);
+        state.personalPdfs[targetPin] = state.personalPdfs[targetPin] || [];
+        state.personalPdfs[targetPin].push({
+          kind: 'pdf',
+          subject: '',
+          title,
+          name: file.name,
+          type: 'application/pdf',
+          size: file.size,
+          addedBy: currentUser.name,
+          addedByRole: 'supervisor',
+          date: new Date().toISOString(),
+          dataUrl: String(reader.result || '')
+        });
+        saveLocalState();
+        renderApp();
+        alert('PDF asignado exclusivamente al usuario seleccionado. Pulsa Guardar Drive para sincronizar.');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renamePersonalPdf(pin, index) {
+      if (!isSupervisor()) return;
+      state.personalPdfs = normalizePersonalPdfs(state.personalPdfs);
+      const list = state.personalPdfs[pin];
+      if (!list || !list[index]) return;
+      const nextTitle = prompt('Nuevo título para el PDF:', list[index].title || list[index].name);
+      if (nextTitle === null) return;
+      const clean = nextTitle.trim();
+      if (!clean) return alert('El título no puede estar vacío.');
+      list[index].title = clean;
+      saveLocalState();
+      renderApp();
+    }
+
+    function deletePersonalPdf(pin, index) {
+      if (!isSupervisor()) return;
+      state.personalPdfs = normalizePersonalPdfs(state.personalPdfs);
+      const list = state.personalPdfs[pin];
+      if (!list || !list[index]) return;
+      list.splice(index, 1);
+      if (!list.length) delete state.personalPdfs[pin];
+      expandedMediaKey = null;
+      saveLocalState();
+      renderApp();
     }
 
     function esc(str) {
