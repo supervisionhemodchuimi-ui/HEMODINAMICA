@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.6.1</title>
+  <title>Hemodinámica · CHUIMI · v2.6.2</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -189,6 +189,7 @@
     };
 
     let cecoFilter = 'TODOS';
+    let materialSearchQuery = '';
     let state = loadLocalState();
     let currentUser = null;
     let activeTab = 'sections';
@@ -526,6 +527,10 @@
     }
 
     function canRequestRepo() {
+      return Boolean(currentUser && ['supervisor', 'editor', 'repo'].includes(currentUser.role));
+    }
+
+    function canEditInventoryStock() {
       return Boolean(currentUser && ['supervisor', 'editor', 'repo'].includes(currentUser.role));
     }
 
@@ -1045,44 +1050,54 @@
         </div>`;
       }
 
+      const q = String(materialSearchQuery || '').trim().toLowerCase();
       const filtered = state.materials
         .map((m, idx) => ({ m, idx }))
-        .filter(({ m }) => cecoFilter === 'TODOS' || normCeco(m.ceco) === cecoFilter);
+        .filter(({ m }) => {
+          const currentCeco = normCeco(m.ceco);
+          const matchesCeco = cecoFilter === 'TODOS' || currentCeco === cecoFilter;
+          if (!matchesCeco) return false;
+          if (!q) return true;
+          const haystack = [m.code, m.name, m.location, currentCeco].join(' ').toLowerCase();
+          return haystack.includes(q);
+        });
 
       const lowStockCount = state.materials.filter(m => Number(m.stock) <= Number(m.min)).length;
       html += `<div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
         <div>
-          <strong>Estado de inventario:</strong> ${state.materials.length} referencias ·
+          <strong>Estado de inventario:</strong> ${filtered.length} de ${state.materials.length} referencias ·
           <span class="badge" style="background:${lowStockCount ? '#7f1d1d' : '#064e3b'};color:${lowStockCount ? '#fecaca' : '#a7f3d0'};">
             ${lowStockCount} en stock mínimo o inferior
           </span>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <input id="materialSearchInput" type="search" value="${esc(materialSearchQuery)}" placeholder="Buscar por nombre, código o CECO..." oninput="setMaterialSearch(this.value)" style="margin:0;padding:6px 10px;width:240px;max-width:100%;" />
           <label for="cecoFilterSelect" style="color:var(--muted);font-size:0.9em;margin:0;">CECO:</label>
           <select id="cecoFilterSelect" onchange="setCecoFilter(this.value)" style="margin:0;padding:6px 10px;width:auto;">
             <option value="TODOS" ${cecoFilter === 'TODOS' ? 'selected' : ''}>Todos (${state.materials.length})</option>
             ${ALLOWED_CECO.map(c => `<option value="${c}" ${cecoFilter === c ? 'selected' : ''}>${c}</option>`).join('')}
             <option value="SIN_CECO" ${cecoFilter === 'SIN_CECO' ? 'selected' : ''}>SIN_CECO</option>
           </select>
+          ${(cecoFilter !== 'TODOS' || materialSearchQuery) ? `<button type="button" onclick="resetMaterialFilters()" style="padding:6px 10px;font-size:0.86em;">Limpiar</button>` : ''}
         </div>
       </div>`;
 
-      html += `<table><thead><tr><th>Código</th><th>Material</th><th>Ubicación</th><th>CECO</th><th>Stock</th><th>Mín.</th></tr></thead><tbody>`;
+      html += `<table><thead><tr><th>Código</th><th>Material</th><th>Ubicación</th><th>CECO</th><th>Stock (Inventario)</th><th>Mín.</th></tr></thead><tbody>`;
       html += filtered.length
         ? filtered.map(({ m, idx }) => {
             const currentCeco = normCeco(m.ceco);
-            const cecoCell = isSupervisor()
-              ? `<select onchange="setMaterialCeco(${idx}, this.value)" style="margin:0;padding:4px 6px;width:auto;">
-                   <option value="SIN_CECO" ${currentCeco === 'SIN_CECO' ? 'selected' : ''}>SIN_CECO</option>
-                   ${ALLOWED_CECO.map(c => `<option value="${c}" ${currentCeco === c ? 'selected' : ''}>${c}</option>`).join('')}
-                 </select>`
-              : esc(currentCeco);
             const isLow = Number(m.stock) <= Number(m.min);
             const rowStyle = isLow ? 'style="background:rgba(239,68,68,0.12);"' : '';
             const stockBadge = isLow ? ` <span class="badge" style="background:#7f1d1d;color:#fecaca;">Bajo</span>` : '';
-            return `<tr ${rowStyle}><td>${esc(m.code)}</td><td>${esc(m.name)}</td><td>${esc(m.location)}</td><td>${cecoCell}</td><td>${m.stock}${stockBadge}</td><td>${m.min}</td></tr>`;
+            const stockCell = canEditInventoryStock()
+              ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                   <input type="number" min="0" value="${Number(m.stock) || 0}" onchange="updateMaterialStock(${idx}, this.value)" style="width:82px;margin:0;padding:4px 6px;" aria-label="Stock de ${esc(m.name)}" />
+                   ${stockBadge}
+                 </div>`
+              : `${m.stock}${stockBadge}`;
+            return `<tr ${rowStyle}><td>${esc(m.code)}</td><td>${esc(m.name)}</td><td>${esc(m.location)}</td><td><span class="badge">${esc(currentCeco)}</span></td><td>${stockCell}</td><td>${m.min}</td></tr>`;
           }).join('')
-        : `<tr><td colspan="6" style="color:var(--muted);text-align:center;">No hay materiales para el CECO seleccionado.</td></tr>`;
+        : `<tr><td colspan="6" style="color:var(--muted);text-align:center;">No hay materiales que coincidan con el filtro o búsqueda.</td></tr>`;
       html += `</tbody></table><h3 style="margin-top:20px;">Solicitudes y pedidos de reposición (3 estados)</h3>`;
       html += state.requests.length
         ? state.requests.map((r, i) => {
@@ -1222,13 +1237,49 @@
       renderApp();
     }
 
-    function setMaterialCeco(index, ceco) {
-      if (!isSupervisor()) return;
+    function setMaterialSearch(value) {
+      materialSearchQuery = String(value || '');
+      const box = document.getElementById('tabContent');
+      if (box && activeTab === 'materials') {
+        const input = document.getElementById('materialSearchInput');
+        const selStart = input ? input.selectionStart : null;
+        const selEnd = input ? input.selectionEnd : null;
+        renderMaterials(box);
+        const nextInput = document.getElementById('materialSearchInput');
+        if (nextInput) {
+          nextInput.focus();
+          if (selStart !== null && selEnd !== null) {
+            try { nextInput.setSelectionRange(selStart, selEnd); } catch {}
+          }
+        }
+      }
+    }
+
+    function resetMaterialFilters() {
+      cecoFilter = 'TODOS';
+      materialSearchQuery = '';
+      renderApp();
+    }
+
+    function updateMaterialStock(index, value) {
+      if (!canEditInventoryStock()) {
+        return alert('Tu perfil es de solo consulta y no puede modificar el inventario.');
+      }
       const m = state.materials[index];
       if (!m) return;
-      m.ceco = normCeco(ceco);
-      saveLocalState();
+      const parsed = Number(value);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        alert('Introduce un número igual o mayor que 0.');
+        return renderApp();
+      }
+      m.stock = Math.floor(parsed);
+      saveLocalState({ silent: true });
+      if (!isSupervisor()) markPendingConsolidation();
       renderApp();
+    }
+
+    function setMaterialCeco(index, ceco) {
+      return;
     }
 
     function importMaterialsCsv(event) {
