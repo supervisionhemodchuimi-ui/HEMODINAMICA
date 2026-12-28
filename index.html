@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.6.0</title>
+  <title>Hemodinámica · CHUIMI · v2.6.1</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -820,7 +820,7 @@
               ? 'PDF hasta 2,5 MB · Video hasta 12 MB'
               : 'PDF hasta 2,5 MB';
             html += `<div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--border);">
-              <h3>Subir ${supportsVideoSection(s.id) ? 'PDF o video' : 'archivo PDF'} (Supervisor y Editores)</h3>
+              <h3>${s.id === 'turnos' ? 'Vincular enlace de Drive o subir PDF (Supervisor y Editores)' : `Subir ${supportsVideoSection(s.id) ? 'PDF o video' : 'archivo PDF'} (Supervisor y Editores)`}</h3>
               <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Título del archivo</label>
               <input id="mediaTitle_${s.id}" placeholder="Ej. Calibración polígrafo, Acceso radial..." />
               ${supportsVideoSection(s.id) ? `
@@ -835,7 +835,7 @@
                   <option value="video">Tipo enlace: Video</option>
                 </select>
               ` : ''}
-              <button class="primary" onclick="addSectionExternalLink('${s.id}')" style="margin-right:6px;">Vincular enlace</button>
+              <button class="primary" onclick="addSectionExternalLink('${s.id}')" style="margin-right:6px;">${s.id === 'turnos' ? 'Vincular enlace de Drive' : 'Vincular enlace'}</button>
               <label style="display:block;font-size:0.85em;color:var(--muted);margin:10px 0 4px;">O subir archivo local (${maxMbLabel})</label>
               <input id="mediaFile_${s.id}" type="file" accept="${acceptTypes}" style="padding:5px;" />
               <button onclick="uploadSectionMedia('${s.id}')">Subir archivo local</button>
@@ -1766,6 +1766,9 @@ function doPost(e) {
         date: new Date().toISOString(),
         dataUrl: ''
       });
+      if (urlInput) urlInput.value = '';
+      if (titleInput) titleInput.value = '';
+      if (subjectInput) subjectInput.value = '';
       saveLocalState({ silent: true });
       if (!isSupervisor()) markPendingConsolidation();
       renderApp();
