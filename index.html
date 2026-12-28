@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.5.2</title>
+  <title>Hemodinámica · CHUIMI · v2.6.0</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -243,26 +243,71 @@
       return '';
     }
 
+    function extractDriveFileId(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^[a-zA-Z0-9_-]{20,}$/.test(s)) return s;
+      const m1 = s.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (m1) return m1[1];
+      const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (m2) return m2[1];
+      return '';
+    }
+
+    function buildDrivePreviewUrl(rawUrl, kind) {
+      const s = String(rawUrl || '').trim();
+      if (!s) return '';
+      const id = extractDriveFileId(s);
+      if (id) return `https://drive.google.com/file/d/${id}/preview`;
+      if (kind === 'pdf' && /^https?:\/\//i.test(s) && !s.includes('#')) {
+        return s;
+      }
+      return s;
+    }
+
+    function buildDriveDownloadUrl(rawUrl) {
+      const s = String(rawUrl || '').trim();
+      if (!s) return '';
+      const id = extractDriveFileId(s);
+      if (id) return `https://drive.google.com/uc?export=download&id=${id}`;
+      return s;
+    }
+
+    function isSafeExternalUrl(raw) {
+      const s = String(raw || '').trim();
+      return /^https?:\/\/[^\s]+$/i.test(s);
+    }
+
     function normalizeAttachments(list, sectionId = '') {
       if (!Array.isArray(list)) return [];
       return list
-        .filter(a => a && a.name && (!a.addedByRole || ALLOWED_UPLOAD_ROLES.includes(a.addedByRole)))
+        .filter(a => a && (a.name || a.url || a.driveId) && (!a.addedByRole || ALLOWED_UPLOAD_ROLES.includes(a.addedByRole)))
         .map(a => {
-          const kind = getAttachmentKind(a);
-          if (!kind) return null;
+          const rawUrl = String(a.url || '').trim();
+          const driveId = extractDriveFileId(a.driveId || rawUrl);
+          const inferredKind = a.kind || (driveId ? 'pdf' : getAttachmentKind(a));
+          const kind = (inferredKind === 'video' || inferredKind === 'pdf') ? inferredKind : 'pdf';
           if (kind === 'video' && sectionId && !supportsVideoSection(sectionId)) return null;
-          const fallbackTitle = String(a.name).replace(/\.(pdf|mp4|webm|ogg|mov|m4v)$/i, '').trim() || (kind === 'video' ? 'Video' : 'Documento PDF');
+          const dataUrl = typeof a.dataUrl === 'string' ? a.dataUrl : '';
+          const safeUrl = isSafeExternalUrl(rawUrl) ? rawUrl : (driveId ? `https://drive.google.com/file/d/${driveId}/view` : '');
+          if (!dataUrl && !safeUrl && !driveId) return null;
+          const fallbackName = driveId ? `drive_${driveId}.pdf` : (kind === 'video' ? 'video_externo' : 'documento_externo.pdf');
+          const name = String(a.name || fallbackName);
+          const fallbackTitle = name.replace(/\.(pdf|mp4|webm|ogg|mov|m4v)$/i, '').trim() || (kind === 'video' ? 'Video' : 'Documento PDF');
           return {
             kind,
+            storage: safeUrl || driveId ? 'external' : 'local',
+            url: safeUrl,
+            driveId,
             subject: String(a.subject || '').trim(),
             title: String(a.title || fallbackTitle).trim() || fallbackTitle,
-            name: String(a.name),
+            name,
             type: String(a.type || (kind === 'video' ? 'video/mp4' : 'application/pdf')),
             size: Number(a.size || 0) || 0,
             addedBy: String(a.addedBy || 'Supervisor/Editor'),
             addedByRole: ALLOWED_UPLOAD_ROLES.includes(a.addedByRole) ? a.addedByRole : 'supervisor',
             date: String(a.date || ''),
-            dataUrl: typeof a.dataUrl === 'string' ? a.dataUrl : ''
+            dataUrl
           };
         })
         .filter(Boolean);
@@ -665,12 +710,16 @@
             const actionLabel = isVideo
               ? (isOpen ? 'Ocultar video' : 'Reproducir video')
               : (isOpen ? 'Ocultar PDF' : 'Consultar PDF');
-            const openBtn = a.dataUrl
+            const hasExternal = Boolean(a.url || a.driveId);
+            const hasViewer = Boolean(a.dataUrl || hasExternal);
+            const openBtn = hasViewer
               ? `<button onclick="toggleMediaViewer('${isLibres ? 'libres_' + myPin : s.id}', ${globalIdx})" style="padding:6px 12px;font-size:0.86em;">${actionLabel}</button>`
               : '';
             const dl = a.dataUrl
               ? `<a href="${a.dataUrl}" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
-              : '<span style="color:var(--muted);font-size:0.85em;">Sin archivo</span>';
+              : (hasExternal
+                  ? `<a href="${esc(a.url || ('https://drive.google.com/file/d/' + a.driveId + '/view'))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Abrir en Drive</a>`
+                  : '<span style="color:var(--muted);font-size:0.85em;">Sin archivo</span>');
             const editBtn = canEdit
               ? (isLibres
                   ? `<button onclick="renamePersonalPdf('${myPin}', ${globalIdx})" style="padding:6px 10px;font-size:0.84em;">Editar título</button>`
@@ -682,10 +731,20 @@
                   : `<button class="danger" onclick="deleteSectionFile('${s.id}', ${globalIdx})" style="padding:6px 10px;font-size:0.84em;">Eliminar</button>`)
               : '';
             let preview = '';
-            if (isOpen && a.dataUrl) {
-              preview = isVideo
-                ? `<video src="${a.dataUrl}" controls preload="metadata" class="video-player"></video>`
-                : `<iframe src="${a.dataUrl}" title="${esc(a.title)}" class="pdf-frame"></iframe>`;
+            if (isOpen && (a.dataUrl || a.url || a.driveId)) {
+              if (a.dataUrl) {
+                preview = isVideo
+                  ? `<video src="${a.dataUrl}" controls preload="metadata" class="video-player"></video>`
+                  : `<iframe src="${a.dataUrl}" title="${esc(a.title)}" class="pdf-frame"></iframe>`;
+              } else {
+                const extSrc = a.url || `https://drive.google.com/file/d/${a.driveId}/view`;
+                if (isVideo && /\.(mp4|webm|ogg)(\?|$)/i.test(extSrc)) {
+                  preview = `<video src="${esc(extSrc)}" controls preload="metadata" class="video-player"></video>`;
+                } else {
+                  const prevUrl = buildDrivePreviewUrl(extSrc, a.kind);
+                  preview = `<iframe src="${esc(prevUrl)}" title="${esc(a.title)}" class="pdf-frame" allow="autoplay"></iframe>`;
+                }
+              }
             }
             const subjectBadge = a.subject
               ? `<span class="badge" style="margin-left:6px;background:#134e4a;color:#99f6e4;">${esc(subjectLabel)}: ${esc(a.subject)}</span>`
@@ -694,7 +753,7 @@
               <div class="att-header">
                 <div>
                   <strong style="font-size:1.05em;">${icon} ${esc(a.title)}</strong>${subjectBadge}
-                  <div style="color:var(--muted);font-size:0.84em;">Archivo: ${esc(a.name)} · ${roleLabel}: ${esc(a.addedBy)}${a.date ? ` · ${esc(new Date(a.date).toLocaleDateString('es-ES'))}` : ''}</div>
+                  <div style="color:var(--muted);font-size:0.84em;">${a.storage === 'external' ? 'Enlace Drive/externo (0 bytes local)' : 'Archivo local'} · ${esc(a.name)} · ${roleLabel}: ${esc(a.addedBy)}${a.date ? ` · ${esc(new Date(a.date).toLocaleDateString('es-ES'))}` : ''}</div>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                   ${openBtn}${dl}${editBtn}${delBtn}
@@ -744,9 +803,14 @@
               <select id="libresTargetPin">${usersOpts}</select>
               <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Título del justificante / días pendientes</label>
               <input id="libresTitle" placeholder="Ej. Días libres pendientes · Dic 2026" />
-              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Archivo PDF (hasta 2,5 MB)</label>
+              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Opción A · Enlace o ID de Google Drive (recomendado, 0 MB local)</label>
+              <input id="libresDriveUrl" placeholder="https://drive.google.com/file/d/.../view o ID" />
+              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Opción B · Archivo PDF local (hasta 2,5 MB)</label>
               <input id="libresFile" type="file" accept="application/pdf,.pdf" style="padding:5px;" />
-              <button class="primary" onclick="uploadPersonalPdf()">Subir PDF al usuario</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="primary" onclick="addPersonalDriveLink()">Vincular PDF de Drive</button>
+                <button onclick="uploadPersonalPdf()">Subir PDF local</button>
+              </div>
             </div>`;
           } else if (canEdit) {
             const acceptTypes = supportsVideoSection(s.id)
@@ -763,9 +827,18 @@
                 <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">${subjectLabel} asociado (opcional)</label>
                 <input id="mediaSubject_${s.id}" placeholder="Ej. Angiógrafo Philips, Coronariografía..." />
               ` : ''}
-              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Seleccionar archivo (${maxMbLabel})</label>
+              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Enlace o ID de Google Drive / vídeo (recomendado, 0 MB local)</label>
+              <input id="mediaUrl_${s.id}" placeholder="https://drive.google.com/file/d/.../view o URL .mp4" />
+              ${supportsVideoSection(s.id) ? `
+                <select id="mediaKind_${s.id}" style="max-width:220px;">
+                  <option value="pdf">Tipo enlace: PDF / Drive</option>
+                  <option value="video">Tipo enlace: Video</option>
+                </select>
+              ` : ''}
+              <button class="primary" onclick="addSectionExternalLink('${s.id}')" style="margin-right:6px;">Vincular enlace</button>
+              <label style="display:block;font-size:0.85em;color:var(--muted);margin:10px 0 4px;">O subir archivo local (${maxMbLabel})</label>
               <input id="mediaFile_${s.id}" type="file" accept="${acceptTypes}" style="padding:5px;" />
-              <button class="primary" onclick="uploadSectionMedia('${s.id}')">Subir a la sección</button>
+              <button onclick="uploadSectionMedia('${s.id}')">Subir archivo local</button>
 
               <div style="margin-top:18px;padding-top:14px;border-top:1px dashed var(--border);">
                 <h4>Nota / texto de apoyo (opcional)</h4>
@@ -1349,6 +1422,7 @@
     function renderDriveConfig(box) {
       box.innerHTML = `<div class="card" style="margin-bottom:14px;">
         <h3>Conexión Google Apps Script (Producción)</h3>
+        <p id="localStorageUsageInfo" style="color:var(--muted);font-size:0.84em;margin:0 0 8px;">Uso estimado localStorage: ${Math.round((JSON.stringify(state).length) / 1024)} KB</p>
         <input id="driveUrlInput" value="${esc(state.driveUrl)}" placeholder="https://script.google.com/macros/s/.../exec" />
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="primary" onclick="saveDriveUrl()">Guardar URL</button>
@@ -1379,6 +1453,7 @@ function doPost(e) {
   PropertiesService.getScriptProperties().setProperty(PROP_KEY, payload);
   return ContentService.createTextOutput(payload).setMimeType(ContentService.MimeType.JSON);
 }</textarea>
+        <p style="color:var(--muted);font-size:0.82em;margin-top:8px;">Recomendación de producción: guarda los PDFs y vídeos en carpetas de Google Drive y vincula aquí su URL o ID para mantener <code>ScriptProperties</code> y <code>localStorage</code> ligeros.</p>
       </div>`;
     }
 
@@ -1657,6 +1732,78 @@ function doPost(e) {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+    }
+
+    function addSectionExternalLink(sectionId) {
+      if (!canEditSectionContent()) return alert('Solo el supervisor o los editores pueden vincular enlaces.');
+      const urlInput = document.getElementById('mediaUrl_' + sectionId);
+      const titleInput = document.getElementById('mediaTitle_' + sectionId);
+      const subjectInput = document.getElementById('mediaSubject_' + sectionId);
+      const kindSelect = document.getElementById('mediaKind_' + sectionId);
+      const rawUrl = String((urlInput && urlInput.value) || '').trim();
+      const driveId = extractDriveFileId(rawUrl);
+      if (!isSafeExternalUrl(rawUrl) && !driveId) {
+        return alert('Introduce una URL http(s) válida o un ID de archivo de Google Drive.');
+      }
+      const kind = (kindSelect && kindSelect.value === 'video' && supportsVideoSection(sectionId)) ? 'video' : 'pdf';
+      const title = (titleInput && titleInput.value.trim()) || (driveId ? `Drive ${driveId.slice(0, 8)}` : 'Documento enlazado');
+      const subject = (subjectInput && subjectInput.value.trim()) || '';
+      const s = state.sections.find(x => x.id === sectionId);
+      if (!s) return;
+      s.attachments = normalizeAttachments(s.attachments, sectionId);
+      s.attachments.push({
+        kind,
+        storage: 'external',
+        url: isSafeExternalUrl(rawUrl) ? rawUrl : `https://drive.google.com/file/d/${driveId}/view`,
+        driveId,
+        subject,
+        title,
+        name: driveId ? `drive_${driveId}.${kind === 'video' ? 'mp4' : 'pdf'}` : title,
+        type: kind === 'video' ? 'video/mp4' : 'application/pdf',
+        size: 0,
+        addedBy: currentUser.name,
+        addedByRole: currentUser.role,
+        date: new Date().toISOString(),
+        dataUrl: ''
+      });
+      saveLocalState({ silent: true });
+      if (!isSupervisor()) markPendingConsolidation();
+      renderApp();
+      alert('Enlace guardado sin consumir almacenamiento local. Pulsa Guardar Drive para sincronizar.');
+    }
+
+    function addPersonalDriveLink() {
+      if (!isSupervisor()) return alert('Solo el supervisor puede asignar enlaces personales.');
+      const targetPin = String(document.getElementById('libresTargetPin')?.value || '').trim();
+      const titleInput = document.getElementById('libresTitle');
+      const urlInput = document.getElementById('libresDriveUrl');
+      const rawUrl = String((urlInput && urlInput.value) || '').trim();
+      const driveId = extractDriveFileId(rawUrl);
+      if (!targetPin) return alert('Selecciona un usuario.');
+      if (!isSafeExternalUrl(rawUrl) && !driveId) {
+        return alert('Introduce una URL http(s) válida o un ID de Google Drive.');
+      }
+      const title = (titleInput && titleInput.value.trim()) || 'Libres pendientes (Drive)';
+      state.personalPdfs = normalizePersonalPdfs(state.personalPdfs);
+      state.personalPdfs[targetPin] = state.personalPdfs[targetPin] || [];
+      state.personalPdfs[targetPin].push({
+        kind: 'pdf',
+        storage: 'external',
+        url: isSafeExternalUrl(rawUrl) ? rawUrl : `https://drive.google.com/file/d/${driveId}/view`,
+        driveId,
+        subject: '',
+        title,
+        name: driveId ? `drive_${driveId}.pdf` : `${title}.pdf`,
+        type: 'application/pdf',
+        size: 0,
+        addedBy: currentUser.name,
+        addedByRole: 'supervisor',
+        date: new Date().toISOString(),
+        dataUrl: ''
+      });
+      saveLocalState({ silent: true });
+      renderApp();
+      alert('PDF de Drive asignado sin consumir almacenamiento local. Pulsa Guardar Drive para sincronizar.');
     }
 
     function uploadPersonalPdf() {
