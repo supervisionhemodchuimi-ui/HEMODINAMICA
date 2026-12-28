@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.5.1</title>
+  <title>Hemodinámica · CHUIMI · v2.5.2</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -349,8 +349,37 @@
       }
     }
 
-    function saveLocalState() {
-      localStorage.setItem('chuimi_hemo_state_v1', JSON.stringify(state));
+    let localQuotaExceeded = false;
+
+    function isQuotaError(err) {
+      if (!err) return false;
+      return err.name === 'QuotaExceededError' ||
+             err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+             err.code === 22 ||
+             err.code === 1014 ||
+             /exceeded the quota|quota/i.test(String(err.message || err));
+    }
+
+    function saveLocalState({ silent = false } = {}) {
+      try {
+        localStorage.setItem('chuimi_hemo_state_v1', JSON.stringify(state));
+        localQuotaExceeded = false;
+        return true;
+      } catch (err) {
+        if (isQuotaError(err)) {
+          localQuotaExceeded = true;
+          const statusEl = document.getElementById('syncStatus');
+          if (statusEl) statusEl.textContent = 'Caché local llena (sin bloquear)';
+          if (!silent) {
+            alert('La memoria local del navegador (localStorage) está llena (~5 MB). El cambio se mantiene en memoria mientras no cierres la pestaña: pulsa "Guardar Drive" para consolidar o reduce el tamaño de PDFs/vídeos.');
+          }
+          return false;
+        }
+        if (!silent) {
+          alert('No se pudo guardar en localStorage: ' + (err && err.message ? err.message : err));
+        }
+        return false;
+      }
     }
 
     function mergeUsersFromDrive(remoteUsers, localUsers) {
@@ -1302,7 +1331,7 @@
         fontWeight: document.getElementById('appFontWeight').value,
         fontStyle: document.getElementById('appFontStyle').value
       });
-      saveLocalState();
+      saveLocalState({ silent: true });
       applyBranding();
       renderApp();
       alert('Configuración visual guardada en local. Pulsa Guardar Drive para sincronizar.');
@@ -1524,12 +1553,14 @@ function doPost(e) {
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
         });
-        saveLocalState();
+        const savedLocally = saveLocalState({ silent: true });
         pendingLocalConsolidation = false;
         updatePendingConsolidationBadge();
-        statusEl.textContent = 'Enviado a Drive';
+        statusEl.textContent = savedLocally ? 'Enviado a Drive' : 'Enviado a Drive (caché local llena)';
         setTimeout(() => syncFromDrive({ silent: true }), 1500);
-        alert('Enviado a Google Drive. Se verificará la lectura automáticamente.');
+        alert(savedLocally
+          ? 'Enviado a Google Drive. Se verificará la lectura automáticamente.'
+          : 'Enviado a Google Drive. Aviso: la memoria local del navegador está llena (~5 MB), así que conviene comprimir o eliminar adjuntos pesados.');
       } catch (err) {
         statusEl.textContent = 'Error Drive';
         alert('Error al guardar en Drive: ' + (err && err.message ? err.message : err));
