@@ -165,11 +165,11 @@
         fontStyle: 'normal'
       },
       users: [
-        { name: 'Supervisor Principal', pin: '8745', role: 'supervisor' },
-        { name: 'Editor 1', pin: '2222', role: 'editor' },
-        { name: 'Reposición 1', pin: '4441', role: 'repo' },
-        { name: 'Enfermería Consulta', pin: '3333', role: 'nurse' },
-        { name: 'Auxiliar Consulta', pin: '3334', role: 'aux' }
+        { name: 'Supervisor Principal', pinHash: '46a6e925a00010bdc2d120348c04394a1d362376c35f82e1a4548347e0c526b4', pinSalt: 'chuimi-sup-v1', pinAlgo: 'sha256-salted', role: 'supervisor' },
+        { name: 'Editor 1', pinHash: '9ebd94ee3131451bf01af8ebdf8d52b68129beda242f8c30f1e8f1752a4f52bc', pinSalt: 'chuimi-ed1-v1', pinAlgo: 'sha256-salted', role: 'editor' },
+        { name: 'Reposición 1', pinHash: '9b2866f51fb0cf1024578ec785229f9f57ca2a912c39e010baa90885f25a00e8', pinSalt: 'chuimi-rp1-v1', pinAlgo: 'sha256-salted', role: 'repo' },
+        { name: 'Enfermería Consulta', pinHash: 'e81de4ede608956c441d3ea40f9967bfad8b99385034d04c595390e38870a0dc', pinSalt: 'chuimi-nr1-v1', pinAlgo: 'sha256-salted', role: 'nurse' },
+        { name: 'Auxiliar Consulta', pinHash: 'ed874ea7de42db2a47c74b7fdca54c48f4e8aa4838c1134e5bef53aa1a0ba7f3', pinSalt: 'chuimi-ax1-v1', pinAlgo: 'sha256-salted', role: 'aux' }
       ],
       sections: [
         { id: 'turnos', title: 'Planing y rotación por áreas', color: '#0284c7', icon: '📅', content: '', updatedBy: '', updatedAt: '', attachments: [] },
@@ -523,7 +523,7 @@
       const out = {};
       for (const [pin, list] of Object.entries(map)) {
         const cleanPin = String(pin || '').trim();
-        if (!/^\d{4}$/.test(cleanPin)) continue;
+        if (!/^(\d{4}|[a-f0-9]{16,128})$/i.test(cleanPin)) continue;
         const pdfs = normalizeAttachments(list, 'libres').filter(a => a.kind === 'pdf');
         if (pdfs.length) out[cleanPin] = pdfs;
       }
@@ -556,6 +556,75 @@
 
     function isSupervisor() {
       return Boolean(currentUser && currentUser.role === 'supervisor');
+    }
+
+    async function hashPinWithSalt(pin, salt) {
+      const cleanPin = String(pin || '').trim();
+      const cleanSalt = String(salt || '').trim();
+      const msg = new TextEncoder().encode(`${cleanSalt}:${cleanPin}`);
+      if (window.crypto && window.crypto.subtle) {
+        const buf = await window.crypto.subtle.digest('SHA-256', msg);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      let h1 = 0x811c9dc5;
+      for (let i = 0; i < msg.length; i++) {
+        h1 ^= msg[i];
+        h1 = Math.imul(h1, 0x01000193);
+      }
+      return (h1 >>> 0).toString(16).padStart(8, '0');
+    }
+
+    function generateSalt() {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint8Array(12);
+        window.crypto.getRandomValues(arr);
+        return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      return 's_' + Math.random().toString(36).slice(2, 12);
+    }
+
+    async function verifyUserPin(user, enteredPin) {
+      if (!user || !enteredPin) return false;
+      if (user.pinHash && user.pinSalt) {
+        const computed = await hashPinWithSalt(enteredPin, user.pinSalt);
+        return computed === user.pinHash;
+      }
+      if (typeof user.pin === 'string' && user.pin.length > 0) {
+        return user.pin === enteredPin;
+      }
+      return false;
+    }
+
+    async function findUserByPin(users, enteredPin) {
+      if (!Array.isArray(users)) return null;
+      for (const u of users) {
+        if (await verifyUserPin(u, enteredPin)) return u;
+      }
+      return null;
+    }
+
+    function sanitizeUserForStorage(u) {
+      const copy = { ...u };
+      delete copy.pin;
+      return copy;
+    }
+
+    function normalizeUsersSecurity(users) {
+      if (!Array.isArray(users)) return [];
+      return users.map(u => {
+        const clean = {
+          name: String((u && u.name) || ''),
+          role: String((u && u.role) || 'nurse')
+        };
+        if (u && u.pinHash && u.pinSalt) {
+          clean.pinHash = String(u.pinHash);
+          clean.pinSalt = String(u.pinSalt);
+          clean.pinAlgo = String(u.pinAlgo || 'sha256-salted');
+        } else if (u && typeof u.pin === 'string' && u.pin.trim()) {
+          clean.pin = u.pin.trim();
+        }
+        return clean;
+      });
     }
 
     function renderPinPad() {
@@ -593,7 +662,8 @@
 
     async function submitPin() {
       const enteredPin = pinBuffer;
-      let user = state.users.find(u => u.pin === enteredPin);
+      state.users = normalizeUsersSecurity(state.users);
+      let user = await findUserByPin(state.users, enteredPin);
 
       let remotePayload = null;
       try {
@@ -605,8 +675,8 @@
         remotePayload = null;
       }
       if (remotePayload && remotePayload.data && Array.isArray(remotePayload.data.users)) {
-        const mergedUsers = mergeUsersFromDrive(remotePayload.data.users, state.users);
-        const candidate = mergedUsers.find(u => u.pin === enteredPin);
+        const mergedUsers = normalizeUsersSecurity(mergeUsersFromDrive(remotePayload.data.users, state.users));
+        const candidate = await findUserByPin(mergedUsers, enteredPin);
 
         if (candidate && candidate.role !== 'supervisor') {
           state.users = mergedUsers;
@@ -617,6 +687,15 @@
           saveLocalState();
           user = candidate;
         }
+      }
+
+      if (user && user.pin && !user.pinHash) {
+        const salt = generateSalt();
+        user.pinHash = await hashPinWithSalt(enteredPin, salt);
+        user.pinSalt = salt;
+        user.pinAlgo = 'sha256-salted';
+        delete user.pin;
+        saveLocalState({ silent: true });
       }
 
       pinBuffer = '';
@@ -1467,16 +1546,19 @@
       box.innerHTML = html;
     }
 
-    function addUser() {
+    async function addUser() {
       const name = document.getElementById('uName').value.trim();
       const pin = document.getElementById('uPin').value.trim();
       const role = document.getElementById('uRole').value;
       if (!name || !/^\d{4}$/.test(pin)) return alert('Indica nombre y PIN de 4 dígitos.');
-      if (state.users.some(u => u.pin === pin)) return alert('Ese PIN ya está en uso.');
+      const existing = await findUserByPin(state.users, pin);
+      if (existing) return alert('Ese PIN ya está en uso.');
       if (QUOTAS[role] && state.users.filter(u => u.role === role).length >= QUOTAS[role]) {
         return alert('Cupo máximo alcanzado para este rol.');
       }
-      state.users.push({ name, pin, role });
+      const salt = generateSalt();
+      const pinHash = await hashPinWithSalt(pin, salt);
+      state.users.push({ name, pinHash, pinSalt: salt, pinAlgo: 'sha256-salted', role });
       saveLocalState();
       renderApp();
     }
@@ -1730,7 +1812,11 @@ function doPost(e) {
       };
 
       if (currentUser) {
-        const refreshed = state.users.find(u => u.pin === currentUser.pin);
+        const refreshed = state.users.find(u =>
+          (currentUser.pinHash && u.pinHash === currentUser.pinHash) ||
+          (currentUser.pin && u.pin === currentUser.pin) ||
+          (u.name === currentUser.name && u.role === currentUser.role)
+        );
         if (refreshed) {
           currentUser = refreshed;
           document.getElementById('sessionBadge').textContent = `${currentUser.name} · ${ROLE_LABELS[currentUser.role]}`;
@@ -1794,7 +1880,7 @@ function doPost(e) {
 
       const payload = {
         actorRole: currentUser.role,
-        actorPin: currentUser.pin,
+        actorPinHash: currentUser.pinHash || '',
         updatedBy: currentUser.name,
         data: {
           ...state,
