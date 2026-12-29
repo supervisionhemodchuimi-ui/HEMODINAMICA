@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.6.7</title>
+  <title>Hemodinámica · CHUIMI · v2.6.8</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -1107,7 +1107,7 @@
         </div>
       </div>`;
 
-      html += `<table><thead><tr><th>Código</th><th>Material</th><th>Ubicación</th><th>CECO</th><th>Stock (Inventario)</th><th>Mín.</th></tr></thead><tbody>`;
+      html += `<table><thead><tr>${canRequestRepo() ? '<th>Sel.</th>' : ''}<th>Código</th><th>Material</th><th>Ubicación</th><th>CECO</th><th>Stock (Inventario)</th><th>Mín.</th></tr></thead><tbody>`;
       html += filtered.length
         ? filtered.map(({ m, idx }) => {
             const currentCeco = normCeco(m.ceco);
@@ -1120,9 +1120,12 @@
                    ${stockBadge}
                  </div>`
               : `${m.stock}${stockBadge}`;
-            return `<tr ${rowStyle}><td>${esc(m.code)}</td><td>${esc(m.name)}</td><td>${esc(m.location)}</td><td><span class="badge">${esc(currentCeco)}</span></td><td>${stockCell}</td><td>${m.min}</td></tr>`;
+            const selCell = canRequestRepo()
+              ? `<td><button type="button" onclick="selectMaterialForRepo(${idx})" title="Seleccionar para reposición" style="padding:4px 8px;font-size:0.8em;background:#0f3857;border:1px solid var(--accent);color:#e0f2fe;">＋</button></td>`
+              : '';
+            return `<tr ${rowStyle}>${selCell}<td>${esc(m.code)}</td><td>${esc(m.name)}</td><td>${esc(m.location)}</td><td><span class="badge">${esc(currentCeco)}</span></td><td>${stockCell}</td><td>${m.min}</td></tr>`;
           }).join('')
-        : `<tr><td colspan="6" style="color:var(--muted);text-align:center;">No hay materiales que coincidan con el filtro o búsqueda.</td></tr>`;
+        : `<tr><td colspan="${canRequestRepo() ? 7 : 6}" style="color:var(--muted);text-align:center;">No hay materiales que coincidan con el filtro o búsqueda.</td></tr>`;
       html += `</tbody></table><h3 style="margin-top:20px;">Solicitudes y pedidos de reposición (3 estados)</h3>`;
       html += state.requests.length
         ? state.requests.map((r, i) => {
@@ -1178,6 +1181,21 @@
           }).join('')
         : '<p style="color:var(--muted);">Sin registros en el histórico.</p>';
       box.innerHTML = html;
+    }
+
+    function selectMaterialForRepo(index) {
+      if (!canRequestRepo()) return;
+      const m = state.materials[index];
+      if (!m) return;
+      const sel = document.getElementById('repoCode');
+      if (!sel) return;
+      sel.value = m.code;
+      sel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const qtyInput = document.getElementById('repoQty');
+      if (qtyInput) {
+        qtyInput.focus();
+        qtyInput.select();
+      }
     }
 
     function addRequest() {
