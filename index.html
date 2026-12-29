@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.6.8</title>
+  <title>Hemodinámica · CHUIMI · v2.6.9</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -727,12 +727,20 @@
             const openBtn = hasViewer
               ? `<button onclick="toggleMediaViewer('${isLibres ? 'libres_' + myPin : s.id}', ${globalIdx})" style="padding:6px 12px;font-size:0.86em;">${actionLabel}</button>`
               : '';
+            const allowSectionDriveDownload = ['turnos', 'protocolos', 'equipamiento', 'farmacos'].includes(s.id);
+            const driveViewUrl = a.url || (a.driveId ? ('https://drive.google.com/file/d/' + a.driveId + '/view') : '');
+            const driveDlUrl = buildDriveDownloadUrl(a.driveId || a.url || '');
             const dl = a.dataUrl
               ? `<a href="${a.dataUrl}" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
               : (hasExternal
-                  ? (isSupervisor() || isVideo
-                      ? `<a href="${esc(a.url || ('https://drive.google.com/file/d/' + a.driveId + '/view'))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Abrir en Drive</a>`
-                      : '<span class="badge" style="font-size:0.78em;background:#1e293b;color:#94a3b8;">Solo consulta</span>')
+                  ? (allowSectionDriveDownload
+                      ? `<a href="${esc(driveDlUrl)}" target="_blank" rel="noopener noreferrer" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>` +
+                        (isSupervisor() || isVideo
+                          ? ` <a href="${esc(driveViewUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:none;font-size:0.86em;">Drive</a>`
+                          : '')
+                      : (isSupervisor() || isVideo
+                          ? `<a href="${esc(driveViewUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Abrir en Drive</a>`
+                          : '<span class="badge" style="font-size:0.78em;background:#1e293b;color:#94a3b8;">Solo consulta</span>'))
                   : '<span style="color:var(--muted);font-size:0.85em;">Sin archivo</span>');
             const editBtn = canEdit
               ? (isLibres
