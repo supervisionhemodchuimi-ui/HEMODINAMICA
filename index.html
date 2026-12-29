@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.6.11</title>
+  <title>Hemodinámica · CHUIMI · v2.6.12</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -277,8 +277,44 @@
       const s = String(rawUrl || '').trim();
       if (!s) return '';
       const id = extractDriveFileId(s);
-      if (id) return `https://drive.google.com/uc?export=download&id=${id}`;
+      if (id) return `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
       return s;
+    }
+
+    async function downloadFileToDevice(rawUrl, fileName = 'archivo.pdf') {
+      const targetUrl = buildDriveDownloadUrl(rawUrl);
+      if (!targetUrl) return;
+      const safeName = String(fileName || 'archivo.pdf').trim() || 'archivo.pdf';
+
+      // Intento 1: Descarga directa vía fetch -> Blob (fuerza guardar en el dispositivo sin abrir Drive)
+      try {
+        const res = await fetch(targetUrl, { mode: 'cors' });
+        if (res.ok) {
+          const blob = await res.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = safeName;
+          a.style.display = 'none';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+          return;
+        }
+      } catch (err) {
+        // Si CORS bloquea fetch, continuamos con el enlace directo de descarga forzada
+      }
+
+      // Intento 2: Enlace directo de Google UserContent (evita la vista previa de Drive y descarga al dispositivo)
+      const a = document.createElement('a');
+      a.href = targetUrl;
+      a.download = safeName;
+      a.rel = 'noopener noreferrer';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
     }
 
     function openMediaPopup(rawUrl, title = 'Documento') {
@@ -752,7 +788,7 @@
               ? `<a href="${a.dataUrl}" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
               : (hasExternal
                   ? (allowSectionDriveDownload
-                      ? `<a href="${esc(driveDlUrl)}" target="_blank" rel="noopener noreferrer" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
+                      ? `<button type="button" onclick="downloadFileToDevice('${esc(a.driveId || a.url || '')}', '${esc(a.name)}')" style="padding:6px 12px;font-size:0.86em;background:transparent;border:1px solid var(--accent);color:var(--accent);font-weight:600;">Descargar</button>`
                       : (isSupervisor() || isVideo
                           ? `<a href="${esc(driveViewUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Abrir en Drive</a>`
                           : '<span class="badge" style="font-size:0.78em;background:#1e293b;color:#94a3b8;">Solo consulta</span>'))
