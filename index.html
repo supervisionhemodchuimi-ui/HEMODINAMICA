@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.6.5</title>
+  <title>Hemodinámica · CHUIMI · v2.6.7</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -49,7 +49,11 @@
     .section-detail { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
     .att-item { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); margin-bottom: 12px; }
     .att-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
-    .pdf-frame { width: 100%; height: 420px; border: 1px solid var(--border); border-radius: 8px; margin-top: 10px; background: #fff; }
+    .pdf-frame { width: 100%; height: 420px; border: 1px solid var(--border); border-radius: 8px; margin-top: 10px; background: #fff; display: block; }
+    .pdf-preview-wrap { position: relative; margin-top: 10px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: #fff; }
+    .pdf-preview-wrap .pdf-frame { margin-top: 0; border: none; border-radius: 0; }
+    .pdf-header-shield { position: absolute; top: 0; left: 0; right: 0; height: 56px; z-index: 5; background: #0f2033; color: #cbd5e1; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-size: 0.84em; border-bottom: 1px solid var(--border); pointer-events: auto; user-select: none; }
+    .pdf-header-shield-note { font-size: 0.82em; color: #94a3b8; }
     .video-player { width: 100%; max-height: 440px; border: 1px solid var(--border); border-radius: 8px; margin-top: 10px; background: #000; }
     .badge { display: inline-block; font-size: 0.78em; padding: 3px 9px; border-radius: 999px; background: #1e3a58; color: #bae6fd; }
     .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
@@ -61,6 +65,9 @@
     .ai-log { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
     .msg { padding: 8px 10px; border-radius: 10px; font-size: 0.9em; background: var(--card); }
     .msg.user { background: #0c4a6e; align-self: flex-end; }
+    .ai-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+    .ai-action-btn { padding: 5px 9px; font-size: 0.8em; border-radius: 8px; background: #0f3857; border: 1px solid var(--accent); color: #e0f2fe; font-weight: 600; }
+    .ai-action-btn:hover { background: var(--accent); color: #04131f; }
   </style>
 </head>
 <body>
@@ -723,7 +730,9 @@
             const dl = a.dataUrl
               ? `<a href="${a.dataUrl}" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
               : (hasExternal
-                  ? `<a href="${esc(a.url || ('https://drive.google.com/file/d/' + a.driveId + '/view'))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Abrir en Drive</a>`
+                  ? (isSupervisor() || isVideo
+                      ? `<a href="${esc(a.url || ('https://drive.google.com/file/d/' + a.driveId + '/view'))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Abrir en Drive</a>`
+                      : '<span class="badge" style="font-size:0.78em;background:#1e293b;color:#94a3b8;">Solo consulta</span>')
                   : '<span style="color:var(--muted);font-size:0.85em;">Sin archivo</span>');
             const editBtn = canEdit
               ? (isLibres
@@ -740,14 +749,24 @@
               if (a.dataUrl) {
                 preview = isVideo
                   ? `<video src="${a.dataUrl}" controls preload="metadata" class="video-player"></video>`
-                  : `<iframe src="${a.dataUrl}" title="${esc(a.title)}" class="pdf-frame"></iframe>`;
+                  : `<iframe src="${a.dataUrl}${isSupervisor() ? '' : '#toolbar=0&navpanes=0'}" title="${esc(a.title)}" class="pdf-frame"></iframe>`;
               } else {
                 const extSrc = a.url || `https://drive.google.com/file/d/${a.driveId}/view`;
                 if (isVideo && /\.(mp4|webm|ogg)(\?|$)/i.test(extSrc)) {
                   preview = `<video src="${esc(extSrc)}" controls preload="metadata" class="video-player"></video>`;
                 } else {
                   const prevUrl = buildDrivePreviewUrl(extSrc, a.kind);
-                  preview = `<iframe src="${esc(prevUrl)}" title="${esc(a.title)}" class="pdf-frame" allow="autoplay"></iframe>`;
+                  if (!isVideo && !isSupervisor()) {
+                    preview = `<div class="pdf-preview-wrap" oncontextmenu="return false;">
+                      <div class="pdf-header-shield">
+                        <span><strong>📄 ${esc(a.title)}</strong></span>
+                        <span class="pdf-header-shield-note">Solo lectura · Imprimir/Guardar/Anotar exclusivo del Supervisor</span>
+                      </div>
+                      <iframe src="${esc(prevUrl)}" title="${esc(a.title)}" class="pdf-frame" sandbox="allow-scripts allow-same-origin" allow="autoplay"></iframe>
+                    </div>`;
+                  } else {
+                    preview = `<iframe src="${esc(prevUrl)}" title="${esc(a.title)}" class="pdf-frame" allow="autoplay"></iframe>`;
+                  }
                 }
               }
             }
@@ -1796,38 +1815,186 @@ function doPost(e) {
       document.getElementById('aiPanel').classList.toggle('hidden');
     }
 
+    function navigateFromAi(targetType, sectionId = '', attachIndex = -1, closePanel = true) {
+      if (!currentUser) return;
+      if (targetType === 'materials') {
+        activeTab = 'materials';
+        openSectionId = null;
+        expandedMediaKey = null;
+      } else if (targetType === 'section' && sectionId) {
+        activeTab = 'sections';
+        openSectionId = sectionId;
+        if (attachIndex >= 0) {
+          expandedMediaKey = `${sectionId}_${attachIndex}`;
+        } else {
+          expandedMediaKey = null;
+        }
+      }
+      renderApp();
+      if (closePanel) {
+        const panel = document.getElementById('aiPanel');
+        if (panel) panel.classList.add('hidden');
+      }
+    }
+
+    function handleAiActionClick(btn) {
+      const target = btn.getAttribute('data-target') || '';
+      const sectionId = btn.getAttribute('data-section') || '';
+      const idxRaw = btn.getAttribute('data-idx');
+      const idx = idxRaw !== null && idxRaw !== '' ? Number(idxRaw) : -1;
+      navigateFromAi(target, sectionId, Number.isFinite(idx) ? idx : -1, true);
+    }
+
     function askLocalAi() {
       const inp = document.getElementById('aiInput');
       const q = inp.value.trim();
       if (!q) return;
       inp.value = '';
       const log = document.getElementById('aiLog');
-      log.innerHTML += `<div class="msg user">${esc(q)}</div>`;
+
+      const userDiv = document.createElement('div');
+      userDiv.className = 'msg user';
+      userDiv.textContent = q;
+      log.appendChild(userDiv);
 
       const ql = q.toLowerCase();
-      const corpus = [];
+      const terms = ql.split(/\W+/).filter(w => w.length > 2);
+      const matches = [];
+      const seenKeys = new Set();
+
+      const addMatch = (item) => {
+        if (!item || seenKeys.has(item.key)) return;
+        seenKeys.add(item.key);
+        matches.push(item);
+      };
+
+      // 1. Secciones y adjuntos
       for (const s of state.sections) {
-        if (state.ai.allowedSections.includes(s.id)) {
-          if (String(s.content || '').trim()) corpus.push(`${s.title}: ${s.content}`);
-          const atts = normalizeAttachments(s.attachments, s.id);
-          for (const a of atts) {
-            const kindLabel = a.kind === 'video' ? 'Video' : 'PDF';
-            const subj = a.subject ? ` (${a.subject})` : '';
-            corpus.push(`${kindLabel} en ${s.title}: ${a.title}${subj}`);
+        if (!state.ai.allowedSections.includes(s.id)) continue;
+        const atts = normalizeAttachments(s.attachments, s.id);
+        const secHaystack = `${s.title} ${s.content || ''}`.toLowerCase();
+        const secHit = terms.some(t => secHaystack.includes(t)) || ql.includes(s.title.toLowerCase());
+
+        if (secHit && String(s.content || '').trim()) {
+          addMatch({
+            key: `sec_${s.id}`,
+            text: `${s.title}: ${s.content}`,
+            label: `Ir a ${s.title}`,
+            target: 'section',
+            section: s.id,
+            idx: -1
+          });
+        }
+
+        atts.forEach((a, idx) => {
+          const kindLabel = a.kind === 'video' ? 'Video' : 'PDF';
+          const subj = a.subject ? ` (${a.subject})` : '';
+          const attHaystack = `${s.title} ${a.title} ${a.name} ${a.subject || ''} ${kindLabel}`.toLowerCase();
+          const attHit = terms.some(t => attHaystack.includes(t));
+          if (attHit) {
+            addMatch({
+              key: `att_${s.id}_${idx}`,
+              text: `${kindLabel} en ${s.title}: ${a.title}${subj}`,
+              label: `Abrir ${kindLabel}: ${a.title}`,
+              target: 'section',
+              section: s.id,
+              idx
+            });
           }
+        });
+
+        if (secHit && !atts.length) {
+          addMatch({
+            key: `sec_only_${s.id}`,
+            text: `Sección ${s.title}`,
+            label: `Ir a ${s.title}`,
+            target: 'section',
+            section: s.id,
+            idx: -1
+          });
         }
       }
+
+      // 2. Materiales y reposiciones
       if (state.ai.allowedSections.includes('materials')) {
-        for (const m of state.materials) corpus.push(`Material ${m.code} ${m.name} stock ${m.stock} en ${m.location}`);
-      }
-      for (const r of state.ai.rules) {
-        if (r.keywords.split(',').some(k => ql.includes(k.trim().toLowerCase()))) corpus.push(r.answer);
+        const matHits = state.materials.filter(m => {
+          const mh = `${m.code} ${m.name} ${m.location} ${m.ceco || ''} material stock reposicion reposición`.toLowerCase();
+          return terms.some(t => mh.includes(t));
+        });
+        if (matHits.length) {
+          const topMat = matHits.slice(0, 2);
+          addMatch({
+            key: 'materials_hits',
+            text: topMat.map(m => `${m.code} ${m.name} (stock ${m.stock}, ${m.location})`).join(' · '),
+            label: 'Ir a Materiales y Reposiciones',
+            target: 'materials',
+            section: '',
+            idx: -1
+          });
+        }
       }
 
-      const terms = ql.split(/\W+/).filter(w => w.length > 3);
-      const hits = corpus.filter(line => terms.some(t => line.toLowerCase().includes(t)));
-      const reply = hits.length ? hits.slice(0, 2).join(' | ') : state.ai.reject;
-      log.innerHTML += `<div class="msg">${esc(reply)}</div>`;
+      // 3. Reglas internas
+      for (const r of (state.ai.rules || [])) {
+        if (String(r.keywords || '').split(',').some(k => k.trim() && ql.includes(k.trim().toLowerCase()))) {
+          addMatch({
+            key: `rule_${r.keywords}`,
+            text: r.answer,
+            label: '',
+            target: '',
+            section: '',
+            idx: -1
+          });
+        }
+      }
+
+      const botDiv = document.createElement('div');
+      botDiv.className = 'msg';
+
+      if (matches.length) {
+        const topMatches = matches.slice(0, 3);
+        const summary = document.createElement('div');
+        summary.textContent = topMatches.map(m => m.text).join(' | ');
+        botDiv.appendChild(summary);
+
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'ai-actions';
+        topMatches.forEach(m => {
+          if (!m.target || !m.label) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ai-action-btn';
+          btn.setAttribute('data-target', m.target);
+          btn.setAttribute('data-section', m.section);
+          btn.setAttribute('data-idx', String(m.idx));
+          btn.textContent = `${m.label} →`;
+          btn.onclick = () => handleAiActionClick(btn);
+          actionsDiv.appendChild(btn);
+        });
+        if (actionsDiv.children.length) botDiv.appendChild(actionsDiv);
+      } else {
+        botDiv.textContent = state.ai.reject;
+        const quickDiv = document.createElement('div');
+        quickDiv.className = 'ai-actions';
+        const quickTargets = [
+          ...state.sections.map(s => ({ label: s.title, target: 'section', section: s.id, idx: -1 })),
+          { label: 'Materiales', target: 'materials', section: '', idx: -1 }
+        ];
+        quickTargets.forEach(qt => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'ai-action-btn';
+          btn.setAttribute('data-target', qt.target);
+          btn.setAttribute('data-section', qt.section);
+          btn.setAttribute('data-idx', '-1');
+          btn.textContent = `${qt.label} →`;
+          btn.onclick = () => handleAiActionClick(btn);
+          quickDiv.appendChild(btn);
+        });
+        botDiv.appendChild(quickDiv);
+      }
+
+      log.appendChild(botDiv);
       log.scrollTop = log.scrollHeight;
     }
 
