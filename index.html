@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.6.3</title>
+  <title>Hemodinámica · CHUIMI · v2.6.5</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -165,7 +165,7 @@
         { name: 'Auxiliar Consulta', pin: '3334', role: 'aux' }
       ],
       sections: [
-        { id: 'turnos', title: 'Distribución Semanal', color: '#0284c7', icon: '📅', content: '', updatedBy: '', updatedAt: '', attachments: [] },
+        { id: 'turnos', title: 'Planing y rotación por áreas', color: '#0284c7', icon: '📅', content: '', updatedBy: '', updatedAt: '', attachments: [] },
         { id: 'protocolos', title: 'Protocolos', color: '#0d9488', icon: '📋', content: '', updatedBy: '', updatedAt: '', attachments: [] },
         { id: 'equipamiento', title: 'Equipamiento', color: '#4f46e5', icon: '🩺', content: '', updatedBy: '', updatedAt: '', attachments: [] },
         { id: 'farmacos', title: 'Guías Farmacológicas', color: '#d97706', icon: '💊', content: '', updatedBy: '', updatedAt: '', attachments: [] },
@@ -818,6 +818,7 @@
               </div>
             </div>`;
           } else if (canEdit) {
+            const driveOnlySection = ['protocolos', 'equipamiento', 'farmacos'].includes(s.id);
             const acceptTypes = supportsVideoSection(s.id)
               ? 'application/pdf,.pdf,video/mp4,video/webm,video/ogg,video/quicktime,.mp4,.webm,.ogg,.mov'
               : 'application/pdf,.pdf';
@@ -825,25 +826,27 @@
               ? 'PDF hasta 2,5 MB · Video hasta 12 MB'
               : 'PDF hasta 2,5 MB';
             html += `<div style="margin-top:22px;padding-top:16px;border-top:1px solid var(--border);">
-              <h3>${s.id === 'turnos' ? 'Vincular enlace de Drive o subir PDF (Supervisor y Editores)' : `Subir ${supportsVideoSection(s.id) ? 'PDF o video' : 'archivo PDF'} (Supervisor y Editores)`}</h3>
+              <h3>${driveOnlySection ? 'Vincular enlace o ID de Google Drive (Supervisor y Editores)' : 'Vincular enlace de Drive o subir PDF (Supervisor y Editores)'}</h3>
               <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Título del archivo</label>
               <input id="mediaTitle_${s.id}" placeholder="Ej. Calibración polígrafo, Acceso radial..." />
               ${supportsVideoSection(s.id) ? `
                 <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">${subjectLabel} asociado (opcional)</label>
                 <input id="mediaSubject_${s.id}" placeholder="Ej. Angiógrafo Philips, Coronariografía..." />
               ` : ''}
-              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Enlace o ID de Google Drive / vídeo (recomendado, 0 MB local)</label>
-              <input id="mediaUrl_${s.id}" placeholder="https://drive.google.com/file/d/.../view o URL .mp4" />
+              <label style="display:block;font-size:0.85em;color:var(--muted);margin-bottom:4px;">Enlace o ID de Google Drive${driveOnlySection ? '' : ' / vídeo'} (0 MB local)</label>
+              <input id="mediaUrl_${s.id}" placeholder="https://drive.google.com/file/d/.../view o ID de Drive" />
               ${supportsVideoSection(s.id) ? `
                 <select id="mediaKind_${s.id}" style="max-width:220px;">
                   <option value="pdf">Tipo enlace: PDF / Drive</option>
                   <option value="video">Tipo enlace: Video</option>
                 </select>
               ` : ''}
-              <button class="primary" onclick="addSectionExternalLink('${s.id}')" style="margin-right:6px;">${s.id === 'turnos' ? 'Vincular enlace de Drive' : 'Vincular enlace'}</button>
-              <label style="display:block;font-size:0.85em;color:var(--muted);margin:10px 0 4px;">O subir archivo local (${maxMbLabel})</label>
-              <input id="mediaFile_${s.id}" type="file" accept="${acceptTypes}" style="padding:5px;" />
-              <button onclick="uploadSectionMedia('${s.id}')">Subir archivo local</button>
+              <button class="primary" onclick="addSectionExternalLink('${s.id}')" style="margin-right:6px;">Vincular enlace de Drive</button>
+              ${driveOnlySection ? '' : `
+                <label style="display:block;font-size:0.85em;color:var(--muted);margin:10px 0 4px;">O subir archivo local (${maxMbLabel})</label>
+                <input id="mediaFile_${s.id}" type="file" accept="${acceptTypes}" style="padding:5px;" />
+                <button onclick="uploadSectionMedia('${s.id}')">Subir archivo local</button>
+              `}
 
               <div style="margin-top:18px;padding-top:14px;border-top:1px dashed var(--border);">
                 <h4>Nota / texto de apoyo (opcional)</h4>
@@ -910,6 +913,9 @@
     }
 
     function uploadSectionMedia(sectionId) {
+      if (['protocolos', 'equipamiento', 'farmacos'].includes(sectionId)) {
+        return alert('En esta sección solo se admiten enlaces o IDs de Google Drive.');
+      }
       if (!canEditSectionContent()) {
         return alert('Solo el supervisor o los editores pueden subir archivos.');
       }
