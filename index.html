@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.6.17</title>
+  <title>Hemodinámica · CHUIMI · v2.6.10</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -279,46 +279,6 @@
       const id = extractDriveFileId(s);
       if (id) return `https://drive.google.com/uc?export=download&id=${id}`;
       return s;
-    }
-
-    function downloadFileToDevice(rawUrl, fileName = 'archivo.pdf') {
-      const raw = String(rawUrl || '').trim();
-      if (!raw) return;
-      const safeName = String(fileName || 'archivo.pdf').trim() || 'archivo.pdf';
-
-      // 1) Archivo local (data: URL): descarga real en el dispositivo tras confirmar
-      if (raw.startsWith('data:')) {
-        const ok = window.confirm(`¿Confirmas que deseas descargar "${safeName}" en este dispositivo?`);
-        if (!ok) return;
-        const a = document.createElement('a');
-        a.href = raw;
-        a.download = safeName;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        return;
-      }
-
-      // 2) Enlace de Google Drive o externo: NO redirigir a drive.google.com/uc?export=download
-      // porque Google muestra el selector de cuentas o 403.
-      const id = extractDriveFileId(raw);
-      if (id || /drive\.google\.com|docs\.google\.com/i.test(raw)) {
-        alert(
-          'Este archivo está vinculado en Google Drive y el navegador no puede descargarlo directamente en el dispositivo sin pasar por Google (selector de cuentas / permisos). ' +
-          'Usa "Consultar PDF" para verlo dentro de la app o súbelo como archivo local si necesitas descarga directa.'
-        );
-        return;
-      }
-
-      const ok = window.confirm(`¿Confirmas que deseas descargar "${safeName}" en este dispositivo?`);
-      if (!ok) return;
-      const a = document.createElement('a');
-      a.href = raw;
-      a.download = safeName;
-      a.rel = 'noopener noreferrer';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
     }
 
     function openMediaPopup(rawUrl, title = 'Documento') {
@@ -777,21 +737,26 @@
               : (isOpen ? 'Ocultar PDF' : 'Consultar PDF');
             const hasExternal = Boolean(a.url || a.driveId);
             const hasViewer = Boolean(a.dataUrl || hasExternal);
+            const openBtn = hasViewer
+              ? `<button onclick="toggleMediaViewer('${isLibres ? 'libres_' + myPin : s.id}', ${globalIdx})" style="padding:6px 12px;font-size:0.86em;">${actionLabel}</button>`
+              : '';
             const allowSectionDriveDownload = ['turnos', 'protocolos', 'equipamiento', 'farmacos'].includes(s.id);
             const driveViewUrl = a.url || (a.driveId ? ('https://drive.google.com/file/d/' + a.driveId + '/view') : '');
             const drivePreviewUrl = hasExternal ? buildDrivePreviewUrl(driveViewUrl, a.kind) : '';
             const driveDlUrl = buildDriveDownloadUrl(a.driveId || a.url || '');
             const popupTargetUrl = a.dataUrl || drivePreviewUrl || driveViewUrl;
-            const openBtn = hasViewer
-              ? `<button type="button" onclick="toggleMediaViewer('${isLibres ? 'libres_' + myPin : s.id}', ${globalIdx})" style="padding:6px 12px;font-size:0.86em;">${actionLabel}</button>`
+            const popupBtn = (allowSectionDriveDownload && popupTargetUrl && !a.dataUrl)
+              ? `<button type="button" onclick="openMediaPopup('${esc(popupTargetUrl)}', '${esc(a.title)}')" style="padding:6px 10px;font-size:0.84em;">Ventana emergente</button>`
               : '';
-            const popupBtn = '';
             const dl = a.dataUrl
-              ? `<button type="button" onclick="downloadFileToDevice('${esc(a.dataUrl)}', '${esc(a.name)}')" style="padding:6px 12px;font-size:0.86em;background:transparent;border:1px solid var(--accent);color:var(--accent);font-weight:600;">Descargar</button>`
+              ? `<a href="${a.dataUrl}" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
               : (hasExternal
-                  ? (isSupervisor()
-                      ? `<a href="${esc(driveViewUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Abrir en Drive</a>`
-                      : '<span class="badge" style="font-size:0.78em;background:#1e293b;color:#94a3b8;">Solo consulta</span>')
+                  ? (allowSectionDriveDownload
+                      ? `<a href="${esc(driveDlUrl)}" target="_blank" rel="noopener noreferrer" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>` +
+                        ` <a href="${esc(driveViewUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:none;font-size:0.86em;">Drive</a>`
+                      : (isSupervisor() || isVideo
+                          ? `<a href="${esc(driveViewUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Abrir en Drive</a>`
+                          : '<span class="badge" style="font-size:0.78em;background:#1e293b;color:#94a3b8;">Solo consulta</span>'))
                   : '<span style="color:var(--muted);font-size:0.85em;">Sin archivo</span>');
             const editBtn = canEdit
               ? (isLibres
