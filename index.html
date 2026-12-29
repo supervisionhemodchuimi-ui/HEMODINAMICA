@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.6.10</title>
+  <title>Hemodinámica · CHUIMI · v2.6.11</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -737,23 +737,22 @@
               : (isOpen ? 'Ocultar PDF' : 'Consultar PDF');
             const hasExternal = Boolean(a.url || a.driveId);
             const hasViewer = Boolean(a.dataUrl || hasExternal);
-            const openBtn = hasViewer
-              ? `<button onclick="toggleMediaViewer('${isLibres ? 'libres_' + myPin : s.id}', ${globalIdx})" style="padding:6px 12px;font-size:0.86em;">${actionLabel}</button>`
-              : '';
             const allowSectionDriveDownload = ['turnos', 'protocolos', 'equipamiento', 'farmacos'].includes(s.id);
             const driveViewUrl = a.url || (a.driveId ? ('https://drive.google.com/file/d/' + a.driveId + '/view') : '');
             const drivePreviewUrl = hasExternal ? buildDrivePreviewUrl(driveViewUrl, a.kind) : '';
             const driveDlUrl = buildDriveDownloadUrl(a.driveId || a.url || '');
             const popupTargetUrl = a.dataUrl || drivePreviewUrl || driveViewUrl;
-            const popupBtn = (allowSectionDriveDownload && popupTargetUrl && !a.dataUrl)
-              ? `<button type="button" onclick="openMediaPopup('${esc(popupTargetUrl)}', '${esc(a.title)}')" style="padding:6px 10px;font-size:0.84em;">Ventana emergente</button>`
+            const openBtn = hasViewer
+              ? (allowSectionDriveDownload && !a.dataUrl && popupTargetUrl
+                  ? `<button type="button" onclick="openMediaPopup('${esc(popupTargetUrl)}', '${esc(a.title)}')" style="padding:6px 12px;font-size:0.86em;">${isVideo ? 'Reproducir video' : 'Consultar PDF'}</button>`
+                  : `<button onclick="toggleMediaViewer('${isLibres ? 'libres_' + myPin : s.id}', ${globalIdx})" style="padding:6px 12px;font-size:0.86em;">${actionLabel}</button>`)
               : '';
+            const popupBtn = '';
             const dl = a.dataUrl
               ? `<a href="${a.dataUrl}" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
               : (hasExternal
                   ? (allowSectionDriveDownload
-                      ? `<a href="${esc(driveDlUrl)}" target="_blank" rel="noopener noreferrer" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>` +
-                        ` <a href="${esc(driveViewUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:none;font-size:0.86em;">Drive</a>`
+                      ? `<a href="${esc(driveDlUrl)}" target="_blank" rel="noopener noreferrer" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
                       : (isSupervisor() || isVideo
                           ? `<a href="${esc(driveViewUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Abrir en Drive</a>`
                           : '<span class="badge" style="font-size:0.78em;background:#1e293b;color:#94a3b8;">Solo consulta</span>'))
