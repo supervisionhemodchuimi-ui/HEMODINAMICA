@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="app_icon.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="app_icon.png" />
-  <title>Hemodinámica · CHUIMI · v2.6.2</title>
+  <title>Hemodinámica · CHUIMI · v2.6.3</title>
   <style>
     :root {
       --bg: #0b1522;
@@ -1282,31 +1282,98 @@
       return;
     }
 
+    function parseCsvLine(line, delimiter = ',') {
+      const fields = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === delimiter && !inQuotes) {
+          fields.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      fields.push(current.trim());
+      return fields;
+    }
+
+    function detectCsvDelimiter(headerLine) {
+      const countOutsideQuotes = (delim) => {
+        let count = 0;
+        let inQuotes = false;
+        for (let i = 0; i < headerLine.length; i++) {
+          const ch = headerLine[i];
+          if (ch === '"') {
+            if (inQuotes && headerLine[i + 1] === '"') i++;
+            else inQuotes = !inQuotes;
+          } else if (ch === delim && !inQuotes) {
+            count++;
+          }
+        }
+        return count;
+      };
+      const semicolons = countOutsideQuotes(';');
+      const commas = countOutsideQuotes(',');
+      const tabs = countOutsideQuotes('\t');
+      if (semicolons > commas && semicolons >= tabs) return ';';
+      if (tabs > commas && tabs > semicolons) return '\t';
+      return ',';
+    }
+
     function importMaterialsCsv(event) {
       if (!isSupervisor()) return;
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const lines = String(reader.result || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        const rawText = String(reader.result || '').replace(/^\uFEFF/, '');
+        const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         if (lines.length < 2) return alert('El CSV está vacío o no tiene filas de datos.');
+
+        const delimiter = detectCsvDelimiter(lines[0]);
+        const headerParts = parseCsvLine(lines[0], delimiter).map(h => h.toLowerCase().trim());
+        const findCol = (aliases, fallback) => {
+          const idx = headerParts.findIndex(h => aliases.includes(h));
+          return idx >= 0 ? idx : fallback;
+        };
+        const colCode = findCol(['code', 'codigo', 'código', 'cod'], 0);
+        const colName = findCol(['name', 'nombre', 'material', 'descripcion', 'descripción'], 1);
+        const colLoc = findCol(['location', 'ubicacion', 'ubicación', 'almacen', 'almacén'], 2);
+        const colStock = findCol(['stock', 'cantidad', 'existencias'], 3);
+        const colMin = findCol(['min', 'minimo', 'mínimo', 'stock_min', 'min.'], 4);
+        const colCeco = findCol(['ceco', 'centro', 'centro_coste'], 5);
+
         const rows = lines.slice(1).map(line => {
-          const parts = line.split(',').map(p => p.replace(/^"|"$/g, '').trim());
+          const parts = parseCsvLine(line, delimiter);
+          const toNum = (v) => {
+            const n = Number(String(v ?? '').replace(',', '.').trim());
+            return Number.isFinite(n) ? n : 0;
+          };
           return {
-            code: parts[0] || '',
-            name: parts[1] || '',
-            location: parts[2] || 'Sin ubicar',
-            stock: Number(parts[3] ?? 0) || 0,
-            min: Number(parts[4] ?? 0) || 0,
-            ceco: normCeco(parts[5])
+            code: String(parts[colCode] || '').trim(),
+            name: String(parts[colName] || '').trim(),
+            location: String(parts[colLoc] || '').trim() || 'Sin ubicar',
+            stock: toNum(parts[colStock]),
+            min: toNum(parts[colMin]),
+            ceco: normCeco(parts[colCeco])
           };
         }).filter(m => m.code && m.name);
 
         if (!rows.length) return alert('No se encontraron filas válidas con code y name.');
         state.materials = rows;
         saveLocalState();
+        event.target.value = '';
         renderApp();
-        alert(`Importados ${rows.length} materiales. Pulsa Guardar Drive para sincronizar.`);
+        alert(`Importados ${rows.length} materiales (separador detectado: "${delimiter === '\t' ? 'TAB' : delimiter}"). Pulsa Guardar Drive para sincronizar.`);
       };
       reader.readAsText(file, 'UTF-8');
     }
