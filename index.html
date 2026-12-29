@@ -737,27 +737,26 @@
               : (isOpen ? 'Ocultar PDF' : 'Consultar PDF');
             const hasExternal = Boolean(a.url || a.driveId);
             const hasViewer = Boolean(a.dataUrl || hasExternal);
-            const openBtn = hasViewer
-              ? `<button onclick="toggleMediaViewer('${isLibres ? 'libres_' + myPin : s.id}', ${globalIdx})" style="padding:6px 12px;font-size:0.86em;">${actionLabel}</button>`
-              : '';
             const allowSectionDriveDownload = ['turnos', 'protocolos', 'equipamiento', 'farmacos'].includes(s.id);
             const driveViewUrl = a.url || (a.driveId ? ('https://drive.google.com/file/d/' + a.driveId + '/view') : '');
             const drivePreviewUrl = hasExternal ? buildDrivePreviewUrl(driveViewUrl, a.kind) : '';
             const driveDlUrl = buildDriveDownloadUrl(a.driveId || a.url || '');
             const popupTargetUrl = a.dataUrl || drivePreviewUrl || driveViewUrl;
-            const popupBtn = (allowSectionDriveDownload && popupTargetUrl && !a.dataUrl)
-              ? `<button type="button" onclick="openMediaPopup('${esc(popupTargetUrl)}', '${esc(a.title)}')" style="padding:6px 10px;font-size:0.84em;">Ventana emergente</button>`
+            const openBtn = hasViewer
+              ? `<button onclick="toggleMediaViewer('${isLibres ? 'libres_' + myPin : s.id}', ${globalIdx})" style="padding:6px 12px;font-size:0.86em;">${actionLabel}</button>`
               : '';
-            const dl = a.dataUrl
-              ? `<a href="${a.dataUrl}" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
-              : (hasExternal
-                  ? (allowSectionDriveDownload
-                      ? `<a href="${esc(driveDlUrl)}" target="_blank" rel="noopener noreferrer" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>` +
-                        ` <a href="${esc(driveViewUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--muted);text-decoration:none;font-size:0.86em;">Drive</a>`
-                      : (isSupervisor() || isVideo
+            const popupBtn = (!isLibres && hasViewer && popupTargetUrl)
+              ? `<button type="button" onclick="openMediaPopup('${esc(popupTargetUrl)}', '${esc(a.title)}')" style="padding:6px 12px;font-size:0.86em;">Ventana emergente</button>`
+              : '';
+            const dl = (!isLibres && allowSectionDriveDownload)
+              ? ''
+              : (a.dataUrl
+                  ? `<a href="${a.dataUrl}" download="${esc(a.name)}" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Descargar</a>`
+                  : (hasExternal
+                      ? (isSupervisor() || isVideo
                           ? `<a href="${esc(driveViewUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;font-weight:600;font-size:0.9em;">Abrir en Drive</a>`
-                          : '<span class="badge" style="font-size:0.78em;background:#1e293b;color:#94a3b8;">Solo consulta</span>'))
-                  : '<span style="color:var(--muted);font-size:0.85em;">Sin archivo</span>');
+                          : '<span class="badge" style="font-size:0.78em;background:#1e293b;color:#94a3b8;">Solo consulta</span>')
+                      : '<span style="color:var(--muted);font-size:0.85em;">Sin archivo</span>'));
             const editBtn = canEdit
               ? (isLibres
                   ? `<button onclick="renamePersonalPdf('${myPin}', ${globalIdx})" style="padding:6px 10px;font-size:0.84em;">Editar título</button>`
